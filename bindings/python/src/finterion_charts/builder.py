@@ -15,6 +15,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from enum import Enum
 from math import isfinite, isnan
+from os import PathLike
+from pathlib import Path
 from typing import Any, Iterable, Literal, Mapping, Sequence, Union
 
 from .codec import encode_spec
@@ -1298,6 +1300,18 @@ class ChartSpec:
         from .display import display_spec
 
         return display_spec(self, base=base, width=width, height=height)
+
+    def save(self, path: str | PathLike[str]) -> Path:
+        """Write a self-contained, interactive HTML chart and return its path."""
+        from .display import _save_html
+
+        return _save_html(self, path)
+
+    def open(self) -> Path:
+        """Open an offline HTML chart in the default browser and return its temp path."""
+        from .display import _open_html
+
+        return _open_html(self)
 
     def show(
         self,

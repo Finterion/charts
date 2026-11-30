@@ -1,4 +1,4 @@
-"""Optional IPython / Jupyter display helpers.
+"""Offline HTML export and optional IPython / Jupyter display helpers.
 
 Two rendering modes are supported:
 
@@ -12,16 +12,25 @@ Two rendering modes are supported:
   (``base#spec=<base64url>``). Used when you want to share a single URL or
   iframe a hosted Finterion embed.
 
-Requires the ``jupyter`` extra (just ``IPython``); does not launch any local
-server.
+Notebook display requires the ``jupyter`` extra (just ``IPython``). No local
+server is needed.
 """
 
 from __future__ import annotations
 
 import json
+import os
+import platform
+import subprocess
+import webbrowser
+from pathlib import Path
+from shutil import which
+from tempfile import mkdtemp
 from typing import TYPE_CHECKING, Any, Literal
 
 if TYPE_CHECKING:
+    from os import PathLike
+
     from .builder import ChartSpec
     from .canvas import ChartCanvas
 
@@ -57,10 +66,38 @@ def _inject_spec(html: str, spec_dict: dict[str, Any]) -> str:
     spec_json = json.dumps(
         spec_dict, separators=(",", ":"), ensure_ascii=False, allow_nan=False
     )
-    # Prevent a `</script>` substring inside any string value from closing
-    # the inline script tag.
-    spec_json = spec_json.replace("</", "<\\/")
-    return html.replace(_SPEC_PLACEHOLDER, spec_json)
+    # Parse JSON rather than a JS object literal, preserving keys like "__proto__".
+    # Escape "<" so user strings cannot close the inline script.
+    literal = json.dumps(spec_json, ensure_ascii=False).replace("<", "\\u003c")
+    return html.replace(_SPEC_PLACEHOLDER, f"JSON.parse({literal})", 1)
+
+
+def _save_html(spec: ChartSpec | ChartCanvas, path: str | PathLike[str]) -> Path:
+    target = Path(path)
+    target.write_text(_inject_spec(_load_bundled_html(), spec.to_dict()), encoding="utf-8")
+    return target
+
+
+def _open_html(spec: ChartSpec | ChartCanvas) -> Path:
+    path = Path(mkdtemp(prefix="finterion-charts-")) / "chart.html"
+    _save_html(spec, path)
+    resolved = path.resolve()
+    message = f"No browser could be launched. Open the saved chart manually: {resolved}"
+    if os.environ.get("WSL_DISTRO_NAME") or "microsoft" in platform.release().lower():
+        try:
+            launcher = which("rundll32.exe") or subprocess.check_output(
+                ["wslpath", "-u", r"C:\Windows\System32\rundll32.exe"], text=True
+            ).rstrip("\r\n")
+            windows_path = subprocess.check_output(
+                ["wslpath", "-w", str(resolved)], text=True
+            ).rstrip("\r\n")
+            subprocess.run([launcher, "url.dll,FileProtocolHandler", windows_path], check=True)
+        except (OSError, subprocess.CalledProcessError) as exc:
+            raise RuntimeError(f"{message} (Windows browser launcher failed: {exc})") from exc
+        return path
+    if not webbrowser.open_new_tab(resolved.as_uri()):
+        raise RuntimeError(message)
+    return path
 
 
 def _resolve_spec_dict(spec: "ChartSpec | ChartCanvas | dict[str, Any]") -> dict[str, Any]:

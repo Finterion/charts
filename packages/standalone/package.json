@@ -1,0 +1,36 @@
+{
+  "name": "@finterion/charts-standalone",
+  "version": "1.0.0",
+  "description": "Open and save interactive offline Finterion charts from JavaScript.",
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "main": "./dist/node.cjs",
+  "types": "./dist/node.d.ts",
+  "exports": {
+    ".": {
+      "node": {
+        "import": { "types": "./dist/node.d.ts", "default": "./dist/node.js" },
+        "require": { "types": "./dist/node.d.cts", "default": "./dist/node.cjs" }
+      },
+      "import": { "types": "./dist/browser.d.ts", "default": "./dist/browser.js" },
+      "require": { "types": "./dist/browser.d.cts", "default": "./dist/browser.cjs" }
+    }
+  },
+  "files": ["dist", "README.md"],
+  "sideEffects": false,
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "clean": "rm -rf dist .turbo"
+  },
+  "dependencies": {
+    "@finterion/charts-spec": "workspace:*",
+    "open": "^10.2.0"
+  },
+  "devDependencies": {
+    "@finterion/charts-embed-app": "workspace:*",
+    "@types/node": "^20.0.0"
+  },
+  "publishConfig": { "access": "public" }
+}

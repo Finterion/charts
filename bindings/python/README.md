@@ -59,6 +59,19 @@ url = spec.embed_url()            # https://charts.finterion.com/embed/#spec=…
 See [`examples/aapl_supertrend.py`](examples/aapl_supertrend.py) for an end-to-end
 example with OHLC, RSI, SuperTrend overlay, and buy/sell markers.
 
+### Open or save a chart
+
+```python
+spec.save("chart.html")  # Write interactive HTML to this path.
+spec.open()              # Open a temporary HTML file in the default browser.
+```
+
+Both methods also work on `ChartCanvas` and return a `pathlib.Path`. The HTML is
+self-contained: no internet connection, server, or Jupyter is needed. The
+destination's parent directory must exist. `open()` leaves the temporary file
+available for the browser to read. On WSL it uses the Windows default browser
+through Windows interop. Use `save()` on a headless machine.
+
 ### Donut and box-plot charts
 
 Self-contained panels do not need OHLC bars:

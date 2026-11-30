@@ -166,6 +166,7 @@ pnpm add @finterion/charts-core @finterion/charts-react @finterion/charts-spec
 | `@finterion/charts-core` | [![npm](https://img.shields.io/npm/v/@finterion/charts-core)](https://www.npmjs.com/package/@finterion/charts-core) |
 | `@finterion/charts-react` | [![npm](https://img.shields.io/npm/v/@finterion/charts-react)](https://www.npmjs.com/package/@finterion/charts-react) |
 | `@finterion/charts-spec` | [![npm](https://img.shields.io/npm/v/@finterion/charts-spec)](https://www.npmjs.com/package/@finterion/charts-spec) |
+| `@finterion/charts-standalone` | [![npm](https://img.shields.io/npm/v/@finterion/charts-standalone)](https://www.npmjs.com/package/@finterion/charts-standalone) |
 
 ### Python
 
@@ -223,6 +224,22 @@ import { encodeSpec } from '@finterion/charts-spec';
 const url = `https://charts.finterion.com/embed/#spec=${encodeSpec(spec)}`;
 // <iframe src={url} width="640" height="320" loading="lazy" />
 ```
+
+### Open or save interactive HTML
+
+In Python, call `chart.open()` or `chart.save("chart.html")` on a `ChartSpec`
+or `ChartCanvas`. In JavaScript, create a chart from the spec:
+
+```js
+import { createChart } from '@finterion/charts-standalone';
+
+const chart = createChart(spec);
+await chart.save('./chart.html'); // Node.js; pass only 'chart.html' in browsers.
+await chart.open();               // Invoke from a click handler in browsers.
+```
+
+The HTML files work offline. See the [JavaScript standalone guide](packages/standalone/README.md)
+and [Python binding guide](bindings/python/README.md) for runtime details.
 
 ---
 
@@ -298,28 +315,31 @@ Versioning is managed with [Changesets](https://github.com/changesets/changesets
    npm stage list @finterion/charts-core
    npm stage list @finterion/charts-spec
    npm stage list @finterion/charts-react
+   npm stage list @finterion/charts-standalone
    npm stage view <stage-id>
    npm stage approve <stage-id>
    ```
 
-   Approval prompts for 2FA. Approve core, then spec, then react so dependencies
-   are available first. A successful staging workflow does **not** mean the
+   Approval prompts for 2FA. When multiple packages are staged, approve core,
+   then spec, then react and standalone so dependencies are available first.
+   A successful staging workflow does **not** mean the
    packages are publicly available; it does not create published GitHub releases
-   or git tags. Verify all three versions after approval with
+   or git tags. Verify the approved versions with
    `npm view <package>@<version> version`.
 
 The workflow can also be started manually with **Run workflow** after a token
 update or to resume staging. Rerunning an older run uses its old workflow code;
 start a new run after merging workflow changes.
 
-The three publishable packages (`@finterion/charts-core`, `@finterion/charts-react`,
-`@finterion/charts-spec`) are versioned together (`linked`); the playground and
-embed apps are `private` and never published.
+`@finterion/charts-core`, `@finterion/charts-react`, and `@finterion/charts-spec`
+are versioned together (`linked`). `@finterion/charts-standalone` is versioned
+independently. The playground and embed apps are `private` and never published.
 
 ### One-time setup before the first release
 
-- Add `NPM_TOKEN` (a stage-only token with read/write access to all three
-  packages) to the repo's GitHub Actions secrets. No 2FA bypass is needed.
+- Add `NPM_TOKEN` (a stage-only token with read/write access to the publishable
+  packages in `@finterion`) to the repo's GitHub Actions secrets. No 2FA bypass
+  is needed.
 - Ensure the `@finterion` npm org exists and the token owner has package write
   access. Approving maintainers must have 2FA enabled on their npm accounts.
 - The first time the workflow runs, it stages the versions in `package.json`

@@ -80,39 +80,37 @@ export function BtcLineChart() {
 
 ## Python
 
+This script plots the three BTC/USD closes above without fetching any data.
+
 ```python
-import json
 from datetime import datetime, timezone
+
 from finterion_charts import ChartSpec, Price
 
-# Load the data (adjust path or replace with an API call).
-with open("line_chart.json") as f:
-    raw = json.load(f)
+timestamps = [
+    int(datetime(2023, 3, day, tzinfo=timezone.utc).timestamp() * 1000)
+    for day in (11, 12, 13)
+]
 
-# The engine expects time as millisecond epoch floats.
-def _to_ms(iso: str) -> float:
-    dt = datetime.fromisoformat(iso).replace(tzinfo=timezone.utc)
-    return dt.timestamp() * 1000
-
-time   = [_to_ms(bar["timestamp"]) for bar in raw]
-open_  = [bar["open"]   for bar in raw]
-high   = [bar["high"]   for bar in raw]
-low    = [bar["low"]    for bar in raw]
-close  = [bar["close"]  for bar in raw]
-volume = [bar["volume"] for bar in raw]
-
-spec = (
+chart = (
     ChartSpec(theme="finterion-dark")
-    .with_bars(time=time, open=open_, high=high, low=low, close=close, volume=volume)
-    .add_panel(Price(id="price", weight=1, type="line"))
+    .with_bars(
+        time=timestamps,
+        open=[18986, 19231, 20681],
+        high=[19682, 20700, 22727],
+        low=[18655, 19097, 20265],
+        close=[19219, 20665, 22338],
+    )
+    .add_panel(Price(id="price", weight=1, type="line", title="BTC/USD"))
 )
 
-# Jupyter / VS Code notebook — renders inline:
-spec.display()
-
-# Plain Python script — opens in the default browser:
-# spec.show()
+chart.save("btc-line-chart.html")  # Save a reusable, interactive HTML file.
+chart.open()                       # Preview the chart in your default browser.
 ```
+
+The saved file works offline. On a headless machine, omit `chart.open()` and
+open the saved file on a machine with a browser. In a notebook, use
+`display(chart.display_in_jupyter())` to render inline instead.
 
 ---
 

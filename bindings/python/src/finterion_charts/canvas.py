@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from os import PathLike
+from pathlib import Path
 from typing import Any, Literal
 
 from .builder import ChartSpec
@@ -73,6 +75,18 @@ class ChartCanvas:
                 raise ValueError("selected must contain unique existing chart IDs")
             result["selected"] = list(self.selected)
         return result
+
+    def save(self, path: str | PathLike[str]) -> Path:
+        """Write a self-contained, interactive HTML dashboard and return its path."""
+        from .display import _save_html
+
+        return _save_html(self, path)
+
+    def open(self) -> Path:
+        """Open an offline HTML dashboard in the default browser and return its temp path."""
+        from .display import _open_html
+
+        return _open_html(self)
 
     def display_in_jupyter(
         self, *, width: int | str = "100%", height: int | str = 800,

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Inline the embed app's Vite build into a single self-contained HTML file
- * and copy it into the Python binding so it ships in the wheel.
+ * and write it both into the Python wheel's source tree and alongside the
+ * Vite output for the JavaScript standalone binding.
  *
  * This is what powers the offline `display_inline()` path in the Python
  * binding — no Node/Vite/internet required at runtime.
@@ -55,7 +56,7 @@ html = html.replace(
 
 // Inject the spec placeholder: a `<script>` tag that defines
 // `window.__FINTERION_SPEC__` BEFORE the inlined module script runs.
-// The Python side substitutes `__FINTERION_SPEC_JSON__` with `JSON.stringify(spec)`.
+// The bindings substitute this placeholder with a script-safe JSON expression.
 const placeholder =
   '<script>window.__FINTERION_SPEC__ = /*__FINTERION_SPEC_JSON__*/ null;</script>';
 
@@ -74,6 +75,7 @@ if (extAssets.length) {
 
 mkdirSync(OUT_DIR, { recursive: true });
 writeFileSync(OUT_FILE, html, 'utf8');
+writeFileSync(join(DIST, 'standalone.html'), html, 'utf8');
 
 const sizeKB = (Buffer.byteLength(html, 'utf8') / 1024).toFixed(1);
 const assetCount = readdirSync(join(DIST, 'assets')).length;
