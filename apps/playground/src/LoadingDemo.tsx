@@ -24,9 +24,10 @@ const PLACEHOLDER_BARS: OHLC[] = (() => {
 const PANELS: PanelSpec[] = [
   {
     id: 'price',
+    kind: 'price',
+    type: 'line',
     weight: 1,
     title: 'BTC / USD',
-    indicator: { id: 'price', kind: 'line', color: '#3b82f6', values: [] },
   },
 ];
 

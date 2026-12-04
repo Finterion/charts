@@ -9,6 +9,7 @@ import { computeTimeTicks, drawTimeAxis, resolveTimeFormatter } from '../rendere
 import type { GridStyle } from '../renderers/grid';
 import { ComparisonInspector, comparisonIndices } from './comparison';
 import { captureChartImage, copyChartImage } from './capture';
+import { dragDrawingAnchors, drawDrawing, drawingTools, hitDrawing, offsetFromBaseline, type Drawing, type DrawingAnchor, type DrawingPart, type DrawingTool } from '../renderers/drawings';
 
 let nextControlsId = 0;
 
@@ -69,6 +70,23 @@ export class Chart {
   private comparisonInspector: ComparisonInspector;
   private compareButton!: HTMLButtonElement;
   private comparing = false;
+  private drawings: Drawing[] = [];
+  private activeDrawing: Drawing | null = null;
+  private drawingPreview: DrawingAnchor | null = null;
+  private selectedDrawing: Drawing | null = null;
+  private drawingDrag: {
+    drawing: Drawing; part: DrawingPart; pointerId: number;
+    x: number; y: number; barsPerPixel: number; valuePerPixel: number;
+    original: DrawingAnchor[]; indices: number[]; originalTilt?: number; moved: boolean;
+  } | null = null;
+  private drawingEditor!: HTMLDialogElement;
+  private openDrawingEditor!: (drawing: Drawing) => void;
+  private drawingButton!: HTMLButtonElement;
+  private drawingMenu!: HTMLDivElement;
+  private drawingStatus!: HTMLDivElement;
+  private undoDrawingButton!: HTMLButtonElement;
+  private drawingChoices!: HTMLButtonElement[];
+  private detachDrawingMenu: (() => void) | null = null;
   private outputInspection = false;
   private outputButton!: HTMLButtonElement;
   private pinnedOutput: { panelId: string; index: number } | null = null;
@@ -187,6 +205,7 @@ export class Chart {
     this.root.style.flex = '1 1 0';
     this.root.style.minWidth = '0';
     this.chartScrollContainer = document.createElement('div');
+    this.chartScrollContainer.className = 'finterion-chart-scroll';
     this.chartScrollContainer.setAttribute('role', 'region');
     this.chartScrollContainer.setAttribute('aria-label', 'Chart panels');
     this.chartScrollContainer.tabIndex = 0;
@@ -243,6 +262,7 @@ export class Chart {
       this.interactive = false;
       this.compareButton.disabled = true;
       this.zoomOutButton.disabled = true;
+      this.syncDrawingControls();
       this.eventSurface.style.cursor = 'default';
     }
     if (options.timeFormat !== undefined) {
@@ -254,11 +274,17 @@ export class Chart {
   }
 
   setData(buf: OHLCBuffer) {
+    if (this.drawingDrag) this.finishDrawingDrag(true);
     this.hoverDecision = null;
     this.pinnedOutput = null;
     const wasFollowing = this.viewport.endIdx >= (this.buf?.length ?? 1) - 1;
     this.buf = buf;
     this.zoomOutButton.disabled = !this.interactive || !buf.length;
+    if (this.activeDrawing && (!buf.length
+        || comparisonIndices(buf, this.activeDrawing.anchors.map(anchor => anchor.time)).includes(-1))) {
+      this.setDrawingTool(null);
+    }
+    this.syncDrawingControls();
     const indices = comparisonIndices(buf, this.comparisonTimes);
     this.comparisonTimes = this.comparisonTimes.filter((_, i) => indices[i] !== -1);
     this.renderComparison();
@@ -305,6 +331,7 @@ export class Chart {
   }
 
   setPanels(panels: PanelSpec[]) {
+    if (this.drawingDrag) this.finishDrawingDrag(true);
     if (this.timeAxisDialog?.open) this.timeAxisDialog.close();
     if (this.panelVisibilityDialog?.open) this.panelVisibilityDialog.close();
     if (this.captureDialog?.open) this.captureDialog.close();
@@ -331,6 +358,8 @@ export class Chart {
       return panel;
     });
     if (this.captureButton) this.captureButton.disabled = !this.panels.length || this.capturing;
+    const timePanels = new Set(panels.filter(panel => isTimePanel(panel.kind)).map(panel => panel.id));
+    this.drawings = this.drawings.filter(drawing => timePanels.has(drawing.panelId));
     const pinnedPanelId = this.pinnedOutput?.panelId;
     if (pinnedPanelId && !panels.some(panel => panel.id === pinnedPanelId)) this.pinnedOutput = null;
     for (const p of this.panels) {
@@ -585,6 +614,7 @@ export class Chart {
         this.onSeriesVisibilityChange?.(panelId, seriesId, hidden);
       },
       onCollapseToggle: (panelId, collapsed) => {
+        if (collapsed && this.activeDrawing?.panelId === panelId) this.setDrawingTool(null);
         this.applyCollapsedFlex();
         this.applyTimeAxisVisibility();
         this.requestResize();
@@ -626,7 +656,7 @@ export class Chart {
     this.showToolbarButton.style.background = this.effectiveTheme.surface;
     this.showToolbarButton.style.color = this.effectiveTheme.text;
     this.showToolbarButton.style.borderColor = this.effectiveTheme.border;
-    for (const element of [this.toolTooltip, this.timeAxisDialog, this.panelVisibilityDialog, this.fullscreenStatus, this.captureStatus, this.captureDialog]) {
+    for (const element of [this.toolTooltip, this.timeAxisDialog, this.panelVisibilityDialog, this.fullscreenStatus, this.captureStatus, this.captureDialog, this.drawingMenu, this.drawingStatus, this.drawingEditor]) {
       element.style.background = this.effectiveTheme.surface;
       element.style.color = this.effectiveTheme.text;
       element.style.borderColor = this.effectiveTheme.border;
@@ -649,6 +679,17 @@ export class Chart {
     this.rightAxis.style.display = hasTime ? 'block' : 'none';
     this.eventSurface.style.display = hasTime ? 'block' : 'none';
     this.eventSurface.style.right = hasTime ? '56px' : '0';
+    if (this.activeDrawing && (!this.panels.some(panel => !panel.collapsed && isTimePanel(panel.spec.kind))
+        || (this.activeDrawing.panelId && !this.panels.some(panel =>
+          panel.spec.id === this.activeDrawing?.panelId && !panel.collapsed && isTimePanel(panel.spec.kind))))) {
+      this.setDrawingTool(null);
+    }
+    if (this.selectedDrawing && !this.panels.some(panel =>
+      panel.spec.id === this.selectedDrawing?.panelId && !panel.collapsed && isTimePanel(panel.spec.kind))) {
+      if (this.drawingDrag) this.finishDrawingDrag(true);
+      this.selectDrawing(null);
+    }
+    this.syncDrawingControls();
   }
 
   private placeTimeAxis() {
@@ -689,12 +730,27 @@ export class Chart {
       }
       .finterion-chart-tools button:focus-visible { outline:2px solid var(--finterion-tool-accent);outline-offset:1px; }
       .finterion-chart-toolbar-show:focus-visible { outline:2px solid currentColor;outline-offset:-2px; }
+      .finterion-chart-scroll:focus:not(:focus-visible) { outline:none; }
       .finterion-chart-tools button:disabled { opacity:.35;cursor:default; }
       .finterion-chart-axis-dialog { border:1px solid;border-radius:10px;padding:18px;box-sizing:border-box;overflow:auto; }
       .finterion-chart-axis-dialog::backdrop { background:rgba(0,0,0,.25); }
       .finterion-chart-axis-dialog label { display:flex;gap:10px;align-items:center;padding:8px 0;cursor:pointer;overflow-wrap:anywhere; }
       .finterion-chart-axis-dialog button { padding:7px 12px;border:1px solid currentColor;border-radius:5px;background:transparent;color:inherit;cursor:pointer; }
       .finterion-chart-axis-dialog :focus-visible { outline:2px solid currentColor;outline-offset:2px; }
+      .finterion-chart-axis-dialog .finterion-chart-drawing-editor-label { display:block; }
+      .finterion-chart-drawing-editor-input[type="text"] { box-sizing:border-box;width:100%;margin-top:8px;padding:7px; }
+      .finterion-chart-drawing-editor-input[type="color"] { display:block;margin-top:8px;width:64px;height:36px; }
+      .finterion-chart-drawing-menu {
+        position:absolute;z-index:45;box-sizing:border-box;max-width:calc(100% - 56px);overflow:auto;
+        padding:4px;border:1px solid;border-radius:6px;box-shadow:0 4px 14px #0004;font:13px/1.4 system-ui;
+      }
+      .finterion-chart-drawing-menu button {
+        display:block;width:100%;padding:7px 10px;border:0;border-radius:4px;
+        background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;
+      }
+      .finterion-chart-drawing-menu button:hover:not(:disabled),
+      .finterion-chart-drawing-menu button:focus-visible { background:rgba(128,128,128,.18); }
+      .finterion-chart-drawing-menu button:disabled { opacity:.35;cursor:default; }
       .finterion-chart-frame:fullscreen { width:100vw !important;height:100vh !important; }
     `;
     this.frame.appendChild(style);
@@ -711,7 +767,8 @@ export class Chart {
         button.removeAttribute('aria-describedby');
       };
       const show = () => {
-        if (button.disabled || this.timeAxisDialog?.open || this.panelVisibilityDialog?.open || this.captureDialog?.open) return;
+        if (button.disabled || this.timeAxisDialog?.open || this.panelVisibilityDialog?.open || this.captureDialog?.open
+            || this.drawingMenu?.hidden === false) return;
         const bounds = button.getBoundingClientRect();
         const frame = this.frame.getBoundingClientRect();
         this.toolTooltip.textContent = description;
@@ -866,6 +923,10 @@ export class Chart {
     this.captureStatus.setAttribute('role', 'status');
     this.captureStatus.style.cssText = this.fullscreenStatus.style.cssText;
     this.frame.appendChild(this.captureStatus);
+    this.drawingButton = tool('Tools', '<path d="m5.5 15.5 9-10m1 11 3 3 3-3"/><circle cx="4" cy="17" r="2"/><circle cx="16" cy="4" r="2"/>',
+      'Draw trendlines, info lines, Fibonacci retracements and Fibonacci channels.');
+    this.createDrawingMenu(controlsId);
+    this.createDrawingEditor();
     const hideButton = tool('Hide toolbar', '<path d="m14 6-6 6 6 6"/>', 'Hide the chart tools');
     hideButton.removeAttribute('aria-pressed');
     hideButton.setAttribute('aria-expanded', 'true');
@@ -880,6 +941,7 @@ export class Chart {
     this.showToolbarButton.style.cssText = 'display:none;position:absolute;left:0;top:8px;z-index:40;align-items:center;justify-content:center;width:24px;height:36px;padding:0;border:1px solid;border-radius:0 5px 5px 0;cursor:pointer;';
     this.frame.appendChild(this.showToolbarButton);
     const setToolbarHidden = (hidden: boolean) => {
+      if (hidden) this.closeDrawingMenu();
       this.chartControls.style.display = hidden ? 'none' : 'flex';
       this.showToolbarButton.style.display = hidden ? 'flex' : 'none';
       hideButton.setAttribute('aria-expanded', String(!hidden));
@@ -899,6 +961,335 @@ export class Chart {
         : (index + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
       buttons[next]!.focus();
     });
+  }
+
+  private createDrawingMenu(controlsId: number) {
+    const trigger = this.drawingButton;
+    const menu = this.drawingMenu = document.createElement('div');
+    menu.id = `finterion-drawing-tools-${controlsId}`;
+    menu.className = 'finterion-chart-drawing-menu';
+    menu.hidden = true;
+    menu.setAttribute('role', 'group');
+    menu.setAttribute('aria-label', 'Drawing tools');
+    trigger.setAttribute('aria-controls', menu.id);
+    trigger.setAttribute('aria-expanded', 'false');
+    const addButton = (label: string, action: () => void) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.addEventListener('click', action);
+      menu.appendChild(button);
+      return button;
+    };
+    this.drawingChoices = (['trendline', 'info', 'retracement', 'channel'] as const)
+      .map(kind => addButton(drawingTools[kind].label, () => this.setDrawingTool(kind)));
+    this.undoDrawingButton = addButton('Undo last drawing', () => {
+      if (this.drawings.pop() === this.selectedDrawing) this.selectDrawing(null);
+      this.syncDrawingControls();
+      this.closeDrawingMenu(true);
+      this.markDirty('overlay');
+    });
+    this.drawingStatus = document.createElement('div');
+    this.drawingStatus.setAttribute('role', 'status');
+    this.drawingStatus.style.cssText = 'position:absolute;z-index:40;left:54px;bottom:8px;max-width:calc(100% - 62px);box-sizing:border-box;padding:6px 9px;border:1px solid;border-radius:5px;font:12px/1.4 system-ui;pointer-events:none;';
+    this.drawingStatus.hidden = true;
+    this.frame.append(menu, this.drawingStatus);
+    this.syncDrawingControls();
+
+    trigger.addEventListener('click', () => {
+      if (!menu.hidden) {
+        this.closeDrawingMenu();
+        return;
+      }
+      const frame = this.frame.getBoundingClientRect();
+      const bounds = trigger.getBoundingClientRect();
+      menu.style.left = `${bounds.right - frame.left + 6}px`;
+      menu.style.top = `${Math.max(4, Math.min(bounds.top - frame.top, frame.height - 185))}px`;
+      menu.style.maxHeight = `calc(100% - ${menu.style.top} - 4px)`;
+      menu.hidden = false;
+      trigger.setAttribute('aria-expanded', 'true');
+      this.toolTooltip.style.display = 'none';
+      (this.drawingChoices.find(button => !button.disabled) ?? this.undoDrawingButton).focus();
+    });
+    menu.addEventListener('focusout', event => {
+      if (event.relatedTarget instanceof Node && !menu.contains(event.relatedTarget) && !trigger.contains(event.relatedTarget)) {
+        this.closeDrawingMenu();
+      }
+    });
+    const dismissOutside = (event: PointerEvent) => {
+      if (!menu.hidden && event.target instanceof Node && !menu.contains(event.target) && !trigger.contains(event.target)) {
+        this.closeDrawingMenu();
+      }
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || this.drawingEditor.open) return;
+      if (!menu.hidden) this.closeDrawingMenu(true);
+      else if (this.activeDrawing) this.setDrawingTool(null);
+      else if (this.drawingDrag) this.finishDrawingDrag(true);
+      else if (this.selectedDrawing && this.frame.contains(document.activeElement)) this.selectDrawing(null);
+      else return;
+      event.preventDefault();
+    };
+    document.addEventListener('pointerdown', dismissOutside);
+    document.addEventListener('keydown', escape);
+    this.detachDrawingMenu = () => {
+      document.removeEventListener('pointerdown', dismissOutside);
+      document.removeEventListener('keydown', escape);
+    };
+  }
+
+  private closeDrawingMenu(focusTrigger = false) {
+    this.drawingMenu.hidden = true;
+    if (focusTrigger) this.drawingButton.focus();
+    this.drawingButton.setAttribute('aria-expanded', 'false');
+  }
+
+  private syncDrawingControls() {
+    if (!this.drawingButton) return;
+    const canDraw = this.interactive && !!this.buf?.length
+      && this.panels.some(panel => !panel.collapsed && isTimePanel(panel.spec.kind));
+    this.drawingButton.disabled = !canDraw && this.drawings.length === 0;
+    this.undoDrawingButton.disabled = this.drawings.length === 0;
+    this.drawingButton.setAttribute('aria-pressed', String(!!this.activeDrawing));
+    for (const button of this.drawingChoices) button.disabled = !canDraw;
+    if (this.drawingButton.disabled) this.closeDrawingMenu();
+  }
+
+  private setDrawingTool(kind: DrawingTool | null) {
+    if (kind) {
+      this.selectDrawing(null);
+      this.closeDrawingMenu(true);
+      if (this.comparing) this.setComparing(false);
+      if (this.outputInspection) this.setOutputInspection(false);
+      this.hoverDecision = null;
+      this.hoverIdx = -1;
+      this.hoverY = -1;
+      this.eventSurface.title = '';
+    }
+    this.activeDrawing = kind ? { kind, panelId: '', anchors: [] } : null;
+    this.drawingPreview = null;
+    this.drawingStatus.hidden = !kind;
+    this.drawingStatus.textContent = kind ? `${drawingTools[kind].label}: click the first point. Escape cancels.` : '';
+    this.syncDrawingControls();
+    this.markDirty('overlay');
+  }
+
+  private createDrawingEditor() {
+    const dialog = this.drawingEditor = document.createElement('dialog');
+    dialog.className = 'finterion-chart-axis-dialog';
+    const form = document.createElement('form');
+    const label = document.createElement('label');
+    label.className = 'finterion-chart-drawing-editor-label';
+    label.textContent = 'Label (leave blank to show measurements)';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'finterion-chart-drawing-editor-input';
+    input.maxLength = 100;
+    label.appendChild(input);
+    const colorLabel = document.createElement('label');
+    colorLabel.className = label.className;
+    colorLabel.textContent = 'Drawing color';
+    const color = document.createElement('input');
+    color.type = 'color';
+    color.className = input.className;
+    colorLabel.appendChild(color);
+    const save = document.createElement('button');
+    save.type = 'submit';
+    save.textContent = 'Save';
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.textContent = 'Use theme color';
+    reset.style.marginLeft = '8px';
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = 'Delete drawing';
+    remove.style.marginLeft = '8px';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.textContent = 'Cancel';
+    cancel.style.marginLeft = '8px';
+    let editing: Drawing | null = null;
+    const close = () => {
+      editing = null;
+      dialog.close();
+    };
+    cancel.addEventListener('click', close);
+    reset.addEventListener('click', () => {
+      color.value = this.effectiveTheme.accent;
+      resetColor = true;
+    });
+    let resetColor = false;
+    color.addEventListener('input', () => { resetColor = false; });
+    remove.addEventListener('click', () => {
+      if (!editing) return;
+      this.drawings = this.drawings.filter(drawing => drawing !== editing);
+      if (this.selectedDrawing === editing) this.selectDrawing(null);
+      close();
+      this.syncDrawingControls();
+      this.markDirty('overlay');
+    });
+    form.append(label, colorLabel, save, reset, remove, cancel);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      if (editing) {
+        if (editing.kind === 'info') editing.text = input.value.trim() || undefined;
+        if (resetColor) editing.color = undefined;
+        else if (color.value !== (editing.color ?? this.effectiveTheme.accent)) editing.color = color.value;
+      }
+      close();
+      this.markDirty('overlay');
+    });
+    dialog.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      close();
+    });
+    dialog.appendChild(form);
+    this.frame.appendChild(dialog);
+    this.openDrawingEditor = drawing => {
+      editing = drawing;
+      const isInfo = drawing.kind === 'info';
+      dialog.setAttribute('aria-label', `Edit ${drawingTools[drawing.kind].label.toLowerCase()}`);
+      label.style.display = isInfo ? '' : 'none';
+      input.value = drawing.text ?? '';
+      color.value = drawing.color ?? this.effectiveTheme.accent;
+      resetColor = false;
+      dialog.showModal();
+      if (isInfo) input.select();
+    };
+  }
+
+  private selectDrawing(drawing: Drawing | null) {
+    if (this.selectedDrawing === drawing) return;
+    this.selectedDrawing = drawing;
+    this.markDirty('overlay');
+  }
+
+  private findDrawingHit(event: Pick<MouseEvent, 'clientX' | 'clientY'>) {
+    if (!this.interactive || !this.buf?.length || !this.drawings.length
+        || this.activeDrawing || this.comparing || this.outputInspection) return null;
+    const panel = this.panelAtPoint(event);
+    if (!panel) return null;
+    const rect = panel.el.getBoundingClientRect();
+    const scale = {
+      viewport: this.viewport, width: panel.width, height: panel.height - panel.headerHeight,
+      yMin: panel.yMin, yMax: panel.yMax,
+    };
+    const point = { x: event.clientX - rect.left, y: event.clientY - rect.top - panel.headerHeight };
+    if (this.selectedDrawing?.panelId === panel.spec.id) {
+      const part = hitDrawing(scale, this.buf, this.selectedDrawing, point, panel.overlayCtx);
+      if (part === 0 || part === 1) return { drawing: this.selectedDrawing, part, scale };
+    }
+    for (let i = this.drawings.length - 1; i >= 0; i--) {
+      const drawing = this.drawings[i]!;
+      if (drawing.panelId !== panel.spec.id) continue;
+      const part = hitDrawing(scale, this.buf, drawing, point, panel.overlayCtx);
+      if (part !== null) return { drawing, part, scale };
+    }
+    return null;
+  }
+
+  private startDrawingDrag(event: PointerEvent) {
+    if (this.drawingDrag || event.button !== 0 || event.isPrimary === false || event.shiftKey) return;
+    const hit = this.findDrawingHit(event);
+    if (!hit) return;
+    const { drawing, part, scale } = hit;
+    this.selectDrawing(drawing);
+    this.drawingDrag = {
+      drawing, part, pointerId: event.pointerId, x: event.clientX, y: event.clientY,
+      barsPerPixel: (scale.viewport.endIdx - scale.viewport.startIdx + 1) / scale.width,
+      valuePerPixel: (scale.yMax - scale.yMin) / scale.height,
+      original: drawing.anchors,
+      indices: comparisonIndices(this.buf, drawing.anchors.map(anchor => anchor.time)),
+      originalTilt: drawing.tilt,
+      moved: false,
+    };
+    this.hoverDecision = null;
+    this.hoverIdx = -1;
+    this.eventSurface.setPointerCapture(event.pointerId);
+    this.eventSurface.style.cursor = 'grabbing';
+  }
+
+  private moveDrawing(event: PointerEvent) {
+    const drag = this.drawingDrag;
+    if (!drag || event.pointerId !== drag.pointerId || !this.buf) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (Math.hypot(dx, dy) >= 6) drag.moved = true;
+    if (drag.drawing.kind === 'retracement') {
+      drag.drawing.tilt = drag.moved ? (drag.originalTilt ?? 0) - dy * drag.valuePerPixel : drag.originalTilt;
+    } else {
+      drag.drawing.anchors = !drag.moved ? drag.original : dragDrawingAnchors(
+        drag.drawing.kind, drag.original, drag.indices, this.buf.time, drag.part,
+        Math.round(dx * drag.barsPerPixel), -dy * drag.valuePerPixel,
+      );
+    }
+    this.markDirty('overlay');
+  }
+
+  private finishDrawingDrag(cancel: boolean) {
+    const drag = this.drawingDrag;
+    if (!drag) return;
+    this.drawingDrag = null;
+    if (cancel) {
+      drag.drawing.anchors = drag.original;
+      drag.drawing.tilt = drag.originalTilt;
+    }
+    if (this.eventSurface.hasPointerCapture(drag.pointerId)) this.eventSurface.releasePointerCapture(drag.pointerId);
+    this.eventSurface.style.cursor = 'crosshair';
+    this.markDirty('overlay');
+  }
+
+  private drawingAnchorAt(event: Pick<MouseEvent, 'clientX' | 'clientY'>, drawing: Drawing) {
+    const panel = this.panelAtPoint(event);
+    if (!panel || (drawing.panelId && panel.spec.id !== drawing.panelId)) return null;
+    const rect = panel.el.getBoundingClientRect();
+    const span = this.viewport.endIdx - this.viewport.startIdx + 1;
+    const index = Math.floor(this.viewport.startIdx + (event.clientX - rect.left) / rect.width * span);
+    const time = this.buf?.time[index];
+    if (time === undefined) return null;
+    const fraction = (event.clientY - rect.top - panel.headerHeight) / (panel.height - panel.headerHeight);
+    return { panelId: panel.spec.id, anchor: { time, value: panel.yMax - fraction * (panel.yMax - panel.yMin) } };
+  }
+
+  private addDrawingAnchor(event: MouseEvent, drawing: Drawing) {
+    const point = this.drawingAnchorAt(event, drawing);
+    if (!point) {
+      this.drawingStatus.textContent = drawing.anchors.length
+        ? 'Click a data point in the same panel. Escape cancels.'
+        : 'Click the plot area of a time-based panel. Escape cancels.';
+      return;
+    }
+    const [a, b] = drawing.anchors;
+    const c = point.anchor;
+    if (a && !b) {
+      if (a.time === c.time && (drawing.kind === 'channel' || drawing.kind === 'retracement' || a.value === c.value)) {
+        this.drawingStatus.textContent = 'Choose a different second point. Escape cancels.';
+        return;
+      }
+      if (drawing.kind === 'retracement' && a.value === c.value) {
+        this.drawingStatus.textContent = 'Choose a second point at a different value. Escape cancels.';
+        return;
+      }
+    }
+    if (a && b && drawing.kind === 'channel') {
+      const [i = -1, j = -1, k = -1] = comparisonIndices(this.buf, [a.time, b.time, c.time]);
+      if (Math.abs(offsetFromBaseline(a.value, b.value, k, c.value, i, j)) <= Number.EPSILON * Math.max(1, Math.abs(c.value))) {
+        this.drawingStatus.textContent = 'Choose a point away from the baseline. Escape cancels.';
+        return;
+      }
+    }
+    drawing.panelId = point.panelId;
+    drawing.anchors.push(c);
+    this.drawingPreview = null;
+    if (drawing.anchors.length === drawingTools[drawing.kind].points) {
+      this.drawings.push(drawing);
+      this.setDrawingTool(null);
+    } else {
+      const next = drawing.anchors.length === 2 ? 'click a third point to set the width' : 'click the second point';
+      this.drawingStatus.textContent = `${drawingTools[drawing.kind].label}: ${next}. Escape cancels.`;
+      this.markDirty('overlay');
+    }
   }
 
   private async toggleFullscreen() {
@@ -1140,6 +1531,8 @@ export class Chart {
   }
 
   private setComparing(active: boolean) {
+    if (active && this.selectedDrawing) this.selectDrawing(null);
+    if (active && this.activeDrawing) this.setDrawingTool(null);
     if (active && this.outputInspection) this.setOutputInspection(false);
     this.comparing = active;
     this.compareButton.setAttribute('aria-pressed', String(active));
@@ -1240,6 +1633,7 @@ export class Chart {
     const p = this.panels.find((x) => x.spec.id === id);
     if (!p) return;
     p.spec = { ...p.spec, ...partial };
+    if (partial.kind !== undefined) this.applyTimeAxisVisibility();
     this.renderComparison();
     this.markDirty('series', 'base');
   }
@@ -1284,6 +1678,8 @@ export class Chart {
 
   /** Enable click-to-pin output readouts. Comparison and output inspection are mutually exclusive. */
   setOutputInspection(active: boolean) {
+    if (active && this.selectedDrawing) this.selectDrawing(null);
+    if (active && this.activeDrawing) this.setDrawingTool(null);
     if (active && this.comparing) this.setComparing(false);
     this.outputInspection = active;
     this.pinnedOutput = null;
@@ -1329,8 +1725,10 @@ export class Chart {
   }
 
   destroy() {
+    if (this.drawingDrag) this.finishDrawingDrag(true);
     this.detachPanZoom?.();
     this.detachFullscreen?.();
+    this.detachDrawingMenu?.();
     this.resizeObserver?.disconnect();
     for (const p of this.panels) p.destroy();
     this.frame.remove();
@@ -1340,6 +1738,19 @@ export class Chart {
 
   private attachEvents() {
     if (this.interactive) {
+      this.eventSurface.addEventListener('pointerdown', event => this.startDrawingDrag(event));
+      this.eventSurface.addEventListener('pointermove', event => this.moveDrawing(event));
+      this.eventSurface.addEventListener('pointerup', event => {
+        const drag = this.drawingDrag;
+        if (drag && event.pointerId === drag.pointerId) {
+          this.moveDrawing(event);
+          this.finishDrawingDrag(false);
+          if (!drag.moved) this.openDrawingEditor(drag.drawing);
+        }
+      });
+      this.eventSurface.addEventListener('lostpointercapture', event => {
+        if (event.pointerId === this.drawingDrag?.pointerId) this.finishDrawingDrag(true);
+      });
       this.detachPanZoom = attachPanZoom(this.eventSurface, {
         getDataLength: () => this.buf?.length ?? 0,
         getViewport: () => this.viewport,
@@ -1347,9 +1758,10 @@ export class Chart {
         getWidth: () => this.panelsContainer.getBoundingClientRect().width,
         requireZoomModifier: () => this.chartScrollContainer.scrollHeight > this.chartScrollContainer.clientHeight,
         wheelTarget: this.chartScrollContainer,
-        canStartPan: e => !this.comparing && (this.outputInspection || !this.findDecisionHit(e)),
+        canStartPan: e => !this.activeDrawing && !this.drawingDrag && !this.comparing
+          && (this.outputInspection || (!this.findDrawingHit(e) && !this.findDecisionHit(e))),
         getBoxZoomRegion: e => {
-          if (this.comparing) return null;
+          if (this.activeDrawing || this.comparing) return null;
           const panel = this.panelAtPoint(e);
           if (!panel) return null;
           const rect = panel.el.getBoundingClientRect();
@@ -1378,15 +1790,17 @@ export class Chart {
     let down: { x: number; y: number } | null = null;
     let dragged = false;
     this.eventSurface.addEventListener('pointerdown', e => {
-      down = { x: e.clientX, y: e.clientY };
+      down = this.drawingDrag ? null : { x: e.clientX, y: e.clientY };
       dragged = e.shiftKey && this.interactive;
     });
     this.eventSurface.addEventListener('pointermove', e => {
       if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) dragged = true;
     });
-    this.eventSurface.addEventListener('pointercancel', () => {
+    this.eventSurface.addEventListener('pointercancel', event => {
+      if (event.pointerId === this.drawingDrag?.pointerId) this.finishDrawingDrag(true);
       down = null;
       dragged = true;
+      this.drawingPreview = null;
       this.hoverDecision = null;
       this.eventSurface.style.cursor = this.interactive ? 'crosshair' : 'default';
       this.markDirty('overlay');
@@ -1394,6 +1808,10 @@ export class Chart {
     this.eventSurface.addEventListener('click', e => {
       if (!down || dragged) return;
       down = null;
+      if (this.activeDrawing) {
+        this.addDrawingAnchor(e, this.activeDrawing);
+        return;
+      }
       if (this.comparing) {
         this.toggleComparisonPoint(e);
         return;
@@ -1402,6 +1820,8 @@ export class Chart {
         this.pinOutputs(e);
         return;
       }
+      if (this.findDrawingHit(e)) return;
+      if (this.selectedDrawing) this.selectDrawing(null);
       this.onMove(e as PointerEvent);
       if (this.hoverDecision) {
         this.selectedDecision = this.hoverDecision;
@@ -1420,7 +1840,8 @@ export class Chart {
       this.hoverY = -1;
       this.hoverPanel = -1;
       this.hoverDecision = null;
-      this.eventSurface.style.cursor = this.interactive ? 'crosshair' : 'default';
+      this.drawingPreview = null;
+      if (!this.drawingDrag) this.eventSurface.style.cursor = this.interactive ? 'crosshair' : 'default';
       this.markDirty('overlay');
     });
 
@@ -1545,6 +1966,14 @@ export class Chart {
 
   private onMove(e: PointerEvent) {
     if (!this.buf) return;
+    if (this.drawingDrag) return;
+    if (this.activeDrawing) {
+      this.drawingPreview = this.activeDrawing.anchors.length
+        ? this.drawingAnchorAt(e, this.activeDrawing)?.anchor ?? null
+        : null;
+      this.markDirty('overlay');
+      return;
+    }
     // The event surface excludes the right axis; bar positions use the full canvas.
     const rect = this.panelsContainer.getBoundingClientRect();
     const x = e.clientX - rect.left;
@@ -1561,7 +1990,8 @@ export class Chart {
       const acc = this.panelTop(i);
       if (y >= acc && y <= acc + h) { this.hoverPanel = i; break; }
     }
-    this.hoverDecision = e.buttons || this.comparing || this.outputInspection ? null : this.findDecisionHit(e);
+    const drawingHit = e.buttons ? null : this.findDrawingHit(e);
+    this.hoverDecision = e.buttons || this.comparing || this.outputInspection || drawingHit ? null : this.findDecisionHit(e);
     if (this.hoverDecision) {
       const { bar, decision, panel } = this.hoverDecision;
       const p = this.panels[panel]!;
@@ -1571,12 +2001,22 @@ export class Chart {
         + yPos(decision.value, p.yMin, p.yMax, Math.max(1, p.height - p.headerHeight));
     }
     if (!e.buttons) {
-      this.eventSurface.style.cursor = this.hoverDecision ? 'pointer' : this.interactive ? 'crosshair' : 'default';
+      this.eventSurface.style.cursor = drawingHit
+        ? drawingHit.part === 'body' ? 'pointer' : 'grab'
+        : this.hoverDecision ? 'pointer' : this.interactive ? 'crosshair' : 'default';
     }
-    if (!this.comparing && this.decisions?.length && this.hoverIdx >= 0) {
+    if (drawingHit) {
+      this.eventSurface.title = drawingHit.part !== 'body'
+        ? 'Click to edit. Drag the endpoint to tilt or resize.'
+        : drawingHit.drawing.kind === 'retracement'
+          ? 'Click to edit. Drag up or down to tilt the levels.'
+          : 'Click to edit. Drag to move the drawing.';
+    } else if (!this.comparing && this.decisions?.length && this.hoverIdx >= 0) {
       const bucket = this.decisionIndex.nearest(this.hoverIdx);
       this.decisionInspector.show(bucket);
       this.eventSurface.title = bucket.map(d => `${d.action}: ${d.card.title} · ${d.card.status}`).join('\n');
+    } else if (!this.decisions?.length) {
+      this.eventSurface.title = '';
     }
     this.markDirty('overlay');
   }
@@ -1669,6 +2109,27 @@ export class Chart {
         }
         const cross = { idx: this.hoverIdx, y: this.hoverPanel === i ? this.hoverY - this.panelTop(i) : -1 };
         p.drawOverlay(this.effectiveTheme, this.viewport, cross);
+        if (this.buf && isTimePanel(p.spec.kind)) {
+          const active = this.activeDrawing?.panelId === p.spec.id ? this.activeDrawing : null;
+          const drawings = this.drawings.filter(drawing => drawing.panelId === p.spec.id);
+          if (drawings.length || active) {
+            const ctx = p.overlayCtx;
+            const layout = {
+              ctx, width: p.width, height: p.height - p.headerHeight,
+              viewport: this.viewport, yMin: p.yMin, yMax: p.yMax, theme: this.effectiveTheme,
+            };
+            ctx.save();
+            ctx.translate(0, p.headerHeight);
+            for (const drawing of drawings) {
+              drawDrawing(layout, this.buf, drawing, drawing === this.selectedDrawing ? 'selected' : undefined);
+            }
+            if (active) {
+              const anchors = this.drawingPreview ? [...active.anchors, this.drawingPreview] : active.anchors;
+              drawDrawing(layout, this.buf, { ...active, anchors }, 'preview');
+            }
+            ctx.restore();
+          }
+        }
         if (this.comparing && isTimePanel(p.spec.kind) && this.comparisonTimes.length) {
           const ctx = p.overlayCtx;
           ctx.save();

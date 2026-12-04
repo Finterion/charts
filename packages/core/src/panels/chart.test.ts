@@ -45,6 +45,7 @@ function chartForHover(width: number, viewport: Viewport): Chart {
   })));
   chart['viewport'] = viewport;
   chart['comparisonTimes'] = [];
+  chart['drawings'] = [];
   chart['zoomOutButton'] = { disabled: true } as HTMLButtonElement;
   chart['markDirty'] = vi.fn();
   return chart;
@@ -301,6 +302,7 @@ describe('Chart pointer coordinates', () => {
     type = '';
     checked = false;
     disabled = false;
+    hidden = false;
     open = false;
     id = '';
     href = '';
@@ -367,6 +369,108 @@ describe('Chart pointer coordinates', () => {
       chart['syncDecisionLegend']();
       return { chart, toolbar, frame, doc, setDecisions };
     }
+
+    it.each(['trendline', 'info', 'retracement', 'channel'] as const)(
+      'opens the %s editor on a single click but not on a drag',
+      kind => {
+        const { chart } = controls();
+        chart['rightAxis'] = element(56);
+        chart['bottomAxis'] = element(1000);
+        chart['attachAxisDrag'] = vi.fn();
+        chart['openDrawingEditor'] = vi.fn();
+        chart['decisionIndex'] = new DecisionIndex([], chart['buf']);
+        chart['decisions'] = [];
+        const surface = chart['eventSurface'];
+        surface.setPointerCapture = vi.fn();
+        surface.hasPointerCapture = vi.fn(() => true);
+        surface.releasePointerCapture = vi.fn();
+        const drawing = {
+          kind, panelId: 'z',
+          anchors: [{ time: 100, value: -1 }, { time: 300, value: -2 }, { time: 200, value: -3 }],
+        };
+        chart['drawings'].push(drawing);
+        chart['attachEvents']();
+        const fire = (type: string, clientX: number, clientY: number) => {
+          for (const [name, listener] of vi.mocked(surface.addEventListener).mock.calls) {
+            if (name === type) (listener as EventListener)({ clientX, clientY, button: 0, pointerId: 1 } as PointerEvent);
+          }
+        };
+        fire('pointerdown', 200.5, 85);
+        fire('pointerup', 200.5, 90);
+        expect(chart['openDrawingEditor']).toHaveBeenCalledWith(drawing);
+        fire('pointerdown', 200.5, 85);
+        fire('pointermove', 200.5, 65);
+        fire('pointerup', 200.5, 65);
+        expect(chart['openDrawingEditor']).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('places a Fibonacci channel on one panel, blocks pan during placement, and can undo the result', async () => {
+      const { chart } = controls();
+      chart['rightAxis'] = element(56);
+      chart['bottomAxis'] = element(1000);
+      chart['attachAxisDrag'] = vi.fn();
+      chart['attachEvents']();
+      const trigger = chart['drawingButton'] as unknown as ControlElement;
+      const menu = chart['drawingMenu'] as unknown as ControlElement;
+      await trigger.click();
+      expect(trigger.attributes.get('aria-expanded')).toBe('true');
+      expect(menu.children.map(button => button.textContent)).toEqual([
+        'Trendline', 'Info line', 'Fibonacci retracement', 'Fibonacci channel', 'Undo last drawing',
+      ]);
+      await menu.children[3]!.click();
+      expect(menu.hidden).toBe(true);
+      const fire = (type: string, clientX: number, clientY: number) => {
+        const calls = vi.mocked(chart['eventSurface'].addEventListener).mock.calls;
+        for (const [event, listener] of calls) if (event === type) {
+          (listener as EventListener)({ clientX, clientY } as PointerEvent);
+        }
+      };
+      const click = (x: number, y: number) => {
+        fire('pointerdown', x, y);
+        fire('click', x, y);
+      };
+      const panZoom = vi.mocked(attachPanZoom).mock.lastCall![1];
+      expect(panZoom.canStartPan?.({ clientX: 200, clientY: 85 } as PointerEvent)).toBe(false);
+      expect(panZoom.getBoxZoomRegion?.({ clientX: 200, clientY: 85 } as PointerEvent)).toBeNull();
+      click(200, 85);
+      click(300, 270); // Another panel is not a valid second point.
+      click(200, 130); // A vertical baseline cannot define channel width.
+      fire('pointermove', 300, 130);
+      expect(chart['drawingPreview']).toEqual({ time: 200, value: -2 });
+      click(300, 130);
+      expect(chart['drawings']).toHaveLength(0);
+      click(300, 130); // Width cannot be zero.
+      click(300, 175);
+      expect(chart['drawings']).toEqual([{
+        kind: 'channel', panelId: 'z',
+        anchors: [{ time: 100, value: -1 }, { time: 200, value: -2 }, { time: 200, value: -3 }],
+      }]);
+      expect(trigger.attributes.get('aria-pressed')).toBe('false');
+      await trigger.click();
+      await menu.children[4]!.click();
+      expect(chart['drawings']).toHaveLength(0);
+      expect(menu.children[4]!.disabled).toBe(true);
+    });
+
+    it('cancels an unfinished drawing with Escape and disables tools on static charts', async () => {
+      const { chart, doc } = controls();
+      const trigger = chart['drawingButton'] as unknown as ControlElement;
+      const menu = chart['drawingMenu'] as unknown as ControlElement;
+      const escape = doc.addEventListener.mock.calls.find(([name]) => name === 'keydown')![1];
+      const event = { key: 'Escape', preventDefault: vi.fn() };
+      await trigger.click();
+      escape(event);
+      expect(menu.hidden).toBe(true);
+      await trigger.click();
+      await menu.children[0]!.click();
+      expect(trigger.attributes.get('aria-pressed')).toBe('true');
+      escape(event);
+      expect(chart['activeDrawing']).toBeNull();
+      expect(trigger.attributes.get('aria-pressed')).toBe('false');
+      expect(event.preventDefault).toHaveBeenCalledTimes(2);
+      expect(controls(false).chart['drawingButton'].disabled).toBe(true);
+    });
 
     it('flushes current rendering and exposes a PNG Blob without downloading or changing selections', async () => {
       const { chart } = controls();
@@ -542,9 +646,9 @@ describe('Chart pointer coordinates', () => {
     it('filters each decision type consistently from rendering, hit testing and inspector choices', async () => {
       const { chart, toolbar, setDecisions } = controls();
       expect(toolbar.children.map(c => c.attributes.get('aria-label'))).toEqual([
-        'X axis placement', 'Compare points', 'Panel visibility', 'Enter fullscreen', 'Zoom out to all data', 'Indicator outputs', 'Capture chart', 'Hide toolbar',
+        'X axis placement', 'Compare points', 'Panel visibility', 'Enter fullscreen', 'Zoom out to all data', 'Indicator outputs', 'Capture chart', 'Tools', 'Hide toolbar',
       ]);
-      expect(toolbar.children.map(c => c.attributes.get('aria-pressed'))).toEqual([undefined, 'false', undefined, 'false', undefined, 'false', undefined, undefined]);
+      expect(toolbar.children.map(c => c.attributes.get('aria-pressed'))).toEqual([undefined, 'false', undefined, 'false', undefined, 'false', undefined, 'false', undefined]);
       for (let i = 0; i < 5; i++) {
         chart['panels'][0]!.legendControls[i]!.onToggle();
         chart['syncDecisionLegend']();
@@ -653,7 +757,7 @@ describe('Chart pointer coordinates', () => {
       chart['timeAxisPanelId'] = 'lower';
       chart['comparisonTimes'] = [100, 200];
       const showButton = chart['showToolbarButton'] as unknown as ControlElement;
-      await toolbar.children[7]!.click();
+      await toolbar.children[8]!.click();
       expect(toolbar.style.display).toBe('none');
       expect(showButton.style.display).toBe('flex');
       expect(showButton.attributes.get('aria-expanded')).toBe('false');
@@ -661,7 +765,7 @@ describe('Chart pointer coordinates', () => {
       await showButton.click();
       expect(toolbar.style.display).toBe('flex');
       expect(showButton.style.display).toBe('none');
-      expect(toolbar.children[7]!.attributes.get('aria-expanded')).toBe('true');
+      expect(toolbar.children[8]!.attributes.get('aria-expanded')).toBe('true');
       expect(toolbar.children[0]!.focus).toHaveBeenCalledOnce();
       expect(chart['comparing']).toBe(true);
       expect(chart['timeAxisPanelId']).toBe('lower');

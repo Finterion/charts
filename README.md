@@ -51,7 +51,7 @@ Trade markers also accept `shape: 'plus'` and `shape: 'minus'`.
 
 The left-hand vertical toolbar contains **X axis placement**, **Compare points**,
 **Panel visibility**, and **Enter fullscreen**
-icon buttons, plus **Zoom out to all data**, **Indicator outputs**, and **Capture chart**. The zoom-out button shows the full
+icon buttons, plus **Zoom out to all data**, **Indicator outputs**, **Capture chart**, and **Tools**. The zoom-out button shows the full
 loaded history across every synchronized panel and resets their vertical zoom
 to fit the data, including any box-selected ranges. Panel visibility, comparison
 points, and selected tools are preserved. It is disabled until data is loaded
@@ -68,6 +68,27 @@ confirms it. **Cancel**, Escape, or an outside click discards changes.
 Collapsed panels retain their title rows, just like their eye controls;
 non-collapsible panels remain visible. Matching panels retain their collapsed
 state when their definitions are refreshed.
+
+Open **Tools** to draw on a time-based panel:
+
+- **Trendline:** click two points to connect them.
+- **Info line:** click two points to see the value change, percentage change (when the start value is nonzero), and bar count.
+- **Fibonacci retracement:** click the start and end of a move to draw horizontal levels from 0% at the end back to 100% at the start.
+- **Fibonacci channel:** click two points for the baseline, then a third point to set the width and direction of the parallel levels.
+
+Place all points in the same panel. Press **Escape** to cancel an unfinished
+drawing, or choose **Undo last drawing** to remove the most recent one.
+Click any drawing to open its editor. The pointer changes when it is close
+enough to a drawing. Change its color, restore the theme
+color, or delete the entire drawing. For info lines, you can also edit the
+label; leave it blank to restore the measurements.
+Drag a trendline, info line, or Fibonacci channel to move it, or drag an
+endpoint to tilt, extend, or shorten it. Drag a Fibonacci retracement level
+up or down to tilt all its levels while keeping them parallel.
+Drawings stay anchored as you pan and zoom, but are not saved when you reload
+the chart. Drawing tools are unavailable on non-interactive charts.
+To try all four tools on labeled practice points, open **Drawing Tools** (`#drawing-tools`)
+in the [playground](apps/playground).
 
 **Enter fullscreen** expands this chart, including its toolbar and inspectors,
 using the browser Fullscreen API. Use **Exit fullscreen** or Escape to return.

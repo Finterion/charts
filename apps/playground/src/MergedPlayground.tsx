@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { App } from './App';
 import { LineChartDemo } from './LineChartDemo';
+import { DrawingToolsDemo } from './DrawingToolsDemo';
 import { MonthlyChartDemo } from './MonthlyChartDemo';
 import { BarChartsDemo } from './BarChartsDemo';
 import { TrainTestDemo } from './TrainTestDemo';
@@ -42,6 +43,12 @@ const SECTIONS: Section[] = [
     label: 'Line Chart',
     description: 'BTC/USD daily line chart · 143 real bars',
     Component: LineChartDemo,
+  },
+  {
+    id: 'drawing-tools',
+    label: 'Drawing Tools',
+    description: 'Trendlines, info lines and Fibonacci drawings with labeled practice points',
+    Component: DrawingToolsDemo,
   },
   {
     id: 'monthly-returns',
