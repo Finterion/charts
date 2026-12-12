@@ -1,5 +1,18 @@
 # @finterion/charts-spec
 
+## 1.6.0
+
+### Minor Changes
+
+- [`8455176`](https://github.com/Finterion/charts/commit/8455176d1addcd4b25de15ea25032d788df9de70) Thanks [@MDUYN](https://github.com/MDUYN)! - Add themed, virtualized data tables with search, column filtering, and optional
+  pagination. Add data-quality annotations to table cells and time-based chart
+  values, including missing values, without modifying the underlying data.
+
+### Patch Changes
+
+- Updated dependencies [[`e904f43`](https://github.com/Finterion/charts/commit/e904f439abea871d6f5db56e20fe719c26c85067), [`8455176`](https://github.com/Finterion/charts/commit/8455176d1addcd4b25de15ea25032d788df9de70)]:
+  - @finterion/charts-core@1.6.0
+
 ## 1.5.0
 
 ### Minor Changes
