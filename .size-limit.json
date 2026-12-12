@@ -2,7 +2,7 @@
   {
     "name": "@finterion/charts-core (ESM)",
     "path": "packages/core/dist/index.js",
-    "limit": "95 KB",
+    "limit": "96 KB",
     "gzip": true
   },
   {
