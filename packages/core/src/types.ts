@@ -332,6 +332,22 @@ export interface DecisionGroup {
 }
 
 /** JSON-only evaluation, anchored to a time-panel value. Scores use raw units. */
+/** Caller-supplied context for a value; never affects its numeric interpretation. */
+export interface ValueAnnotation {
+  severity: 'info' | 'warning' | 'error';
+  label: string;
+  message: string;
+  code?: string;
+}
+
+export interface ChartValueAnnotation extends ValueAnnotation {
+  panelId: string;
+  /** Omit to use an indicator panel's primary series or a price panel's close. */
+  seriesId?: string;
+  /** Match a bar timestamp exactly, using the same units as the input bars. */
+  time: number;
+}
+
 export interface DecisionAnnotation {
   id: string;
   /** Short card selector label, e.g. "Long entry". */
@@ -365,6 +381,7 @@ export interface ChartOptions {
   panels?: PanelSpec[];
   markers?: TradeMarker[];
   decisions?: DecisionAnnotation[];
+  annotations?: readonly ChartValueAnnotation[];
   /** Initial viewport. Defaults to the last ~200 bars (see `initialFit`). */
   viewport?: Viewport;
   /**

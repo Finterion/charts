@@ -17,6 +17,7 @@ import { EquityCurvesDemo } from './EquityCurvesDemo';
 import { TerminalGreenDemo } from './TerminalGreenDemo';
 import { LoadingDemo } from './LoadingDemo';
 import { ZoomLevelsDemo } from './ZoomLevelsDemo';
+import { TableDemo } from './TableDemo';
 import { colors, radii, spacing } from './finterion/tokens';
 import {
   PLAYGROUND_THEMES,
@@ -97,6 +98,12 @@ const SECTIONS: Section[] = [
     label: 'Terminal',
     description: 'Phosphor-green WSB-style strategy vs SPY',
     Component: TerminalGreenDemo,
+  },
+  {
+    id: 'data-table',
+    label: 'Data Table',
+    description: '100,000 fills with live search, column filtering, and optional pagination',
+    Component: TableDemo,
   },
   {
     id: 'loading',

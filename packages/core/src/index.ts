@@ -6,6 +6,8 @@ export type {
   Viewport,
   TradeMarker,
   DecisionAnnotation,
+  ValueAnnotation,
+  ChartValueAnnotation,
   DecisionRule,
   DecisionGroup,
   IndicatorKind,
@@ -25,9 +27,10 @@ export type {
   BrandingOptions,
 } from './types';
 
-export { Chart, createChart } from './panels/chart';
+export { Chart, createChart, DEFAULT_FINTERION_LOGO_SVG } from './panels/chart';
 export { validateDecisions } from './panels/decisions';
 export { validateDistributionData } from './data/distributions';
+export { annotationColors, isChartValueAnnotation, isValueAnnotation } from './panels/valueAnnotations';
 export { createBuffer, appendBar, indexAtTime, alignByDuration } from './data/buffer';
 export type { DurationSeriesInput, AlignByDurationOptions, AlignByDurationResult } from './data/buffer';
 export { ema, rsi, drawdown } from './data/indicators';

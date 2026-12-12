@@ -67,6 +67,7 @@ export function ChartFromSpec({ spec, className, style, fallback }: ChartFromSpe
       panels={panels}
       markers={markers}
       decisions={decisions}
+      annotations={options.annotations}
       theme={options.theme as ThemeName | undefined}
       background={options.background}
       gridColor={options.gridColor}

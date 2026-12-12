@@ -71,8 +71,8 @@ def _distribution_errors(kind: str, data: dict[str, Any]) -> list[str]:
     return errors
 
 
-def _decision_errors(value: Any, schema: dict[str, Any], path: str) -> list[str]:
-    """Dependency-free checks for the small JSON-only decision schema."""
+def _schema_errors(value: Any, schema: dict[str, Any], path: str) -> list[str]:
+    """Dependency-free checks for small, inline JSON schemas."""
     types = schema.get("type", [])
     types = [types] if isinstance(types, str) else types
     checks = {
@@ -101,12 +101,12 @@ def _decision_errors(value: Any, schema: dict[str, Any], path: str) -> list[str]
         errors.extend(f"{path}.{key} is required" for key in schema.get("required", []) if key not in value)
         for key, item in value.items():
             if key in props:
-                errors.extend(_decision_errors(item, props[key], f"{path}.{key}"))
+                errors.extend(_schema_errors(item, props[key], f"{path}.{key}"))
             elif schema.get("additionalProperties") is False:
                 errors.append(f"{path}.{key} is not allowed")
     if isinstance(value, list):
         for i, item in enumerate(value):
-            errors.extend(_decision_errors(item, schema["items"], f"{path}[{i}]"))
+            errors.extend(_schema_errors(item, schema["items"], f"{path}[{i}]"))
     return errors
 
 
@@ -212,7 +212,7 @@ def validate_spec(spec: Any) -> ValidationResult:
             seen_decisions: set[str] = set()
             for i, decision in enumerate(decisions):
                 path = f"data.decisions[{i}]"
-                errors.extend(_decision_errors(decision, CHART_SPEC_SCHEMA["$defs"]["decision"], path))
+                errors.extend(_schema_errors(decision, CHART_SPEC_SCHEMA["$defs"]["decision"], path))
                 if not isinstance(decision, dict):
                     continue
                 did = decision.get("id")
@@ -225,6 +225,26 @@ def validate_spec(spec: Any) -> ValidationResult:
                     and p.get("kind") in ("price", "indicator") for p in panels
                 ):
                     errors.append(f"{path}.panelId must reference a price/indicator panel")
+
+    if "annotations" in data:
+        annotations = data["annotations"]
+        schema = CHART_SPEC_SCHEMA["properties"]["data"]["properties"]["annotations"]
+        annotation_errors = _schema_errors(annotations, schema, "data.annotations")
+        errors.extend(annotation_errors)
+        if not annotation_errors:
+            for i, note in enumerate(annotations):
+                path = f"data.annotations[{i}]"
+                panel = next((
+                    p for p in panels if isinstance(p, dict) and p.get("id") == note["panelId"]
+                    and p.get("kind") in ("price", "indicator")
+                ), None)
+                if panel is None:
+                    errors.append(f"{path}.panelId must reference a price/indicator panel")
+                elif "seriesId" in note:
+                    overlays = panel.get("overlays")
+                    series = [panel.get("indicator"), *(overlays if isinstance(overlays, list) else [])]
+                    if not any(isinstance(s, dict) and s.get("id") == note["seriesId"] for s in series):
+                        errors.append(f"{path}.seriesId must reference a series in the panel")
 
     return ValidationResult(ok=not errors, errors=errors)
 

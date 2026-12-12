@@ -1,17 +1,59 @@
 # finterion-charts (Python)
 
-Python binding for [Finterion Charts](https://github.com/Finterion/charts).
+**Interactive financial charts and searchable tables in your Python notebooks.**
 
-This package does **not render** anything. It builds, validates, and encodes
-`ChartSpec` JSON — the same JSON contract consumed by `@finterion/charts-spec`.
-Rendering is done in the browser by `@finterion/charts-core`, so charts produced
-from Python are pixel-identical to charts produced from TypeScript.
+Turn prices, signals, and trade fills into browsable research with
+[Finterion Charts](https://github.com/Finterion/charts). It uses the same
+browser renderer and themes as the React library. The bundled notebook
+renderer works offline, with no server to run.
 
-Interactive notebook charts support **Shift + drag** to box-zoom a time/price
-region with a dashed selection box (Escape cancels) and **scrolling over a panel's Y-axis labels** to zoom
-only that vertical scale. Normal dragging still pans; double-clicking the
-Y-axis resets its scale. These controls are included in the offline embed
-bundle and require no extra Python configuration.
+[Install](#install) · [Tables with pandas and Polars](#interactive-tables) · [Chart quickstart](#quickstart) · [Multi-chart canvas](#multi-chart-canvas)
+
+## Interactive tables
+
+Install the `jupyter` extra for offline notebook display. Search across all
+columns, filter a selected column, and choose paged or continuous scrolling.
+
+```python
+import pandas as pd
+from finterion_charts import TableSpec
+
+fills = pd.DataFrame({
+    "Symbol": ["BTC/USD", "ETH/USD"],
+    "Side": ["Buy", "Sell"],
+    "Quantity": [0.25, 1.5],
+})
+
+table = TableSpec.from_dataframe(
+    fills,
+    title="Trade fills",
+    theme="terminal-dark",
+    branding=True,
+    page_size=100,
+)
+table
+```
+
+For Polars, pass its row iterator directly. No pandas conversion needed:
+
+```python
+import polars as pl
+from finterion_charts import TableSpec
+
+fills = pl.DataFrame({"Symbol": ["BTC/USD", "ETH/USD"], "PnL": [420.25, -31.50]})
+TableSpec(fills.columns, fills.iter_rows(), title="Daily PnL", theme="finterion-dark")
+```
+
+Display the table as the final expression of a notebook cell, or call
+`table.display_in_jupyter(height=600)`. `TableSpec(columns, rows)` also accepts
+plain Python row sequences. Pandas column order is preserved; use
+`fills.reset_index()` on a pandas DataFrame to include the index. Missing
+cells display as a dash and date/time values as ISO strings.
+
+The **Powered by Finterion** badge is on by default. `branding=False` hides it
+only where permitted by the [licence](#licence). Omit `page_size` for continuous
+virtual scrolling. Both modes render only rows near the viewport, but all rows
+are included in the notebook output and must fit in browser memory.
 
 ## Install
 

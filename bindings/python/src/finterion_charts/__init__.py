@@ -33,6 +33,7 @@ from .capabilities import ChartCapabilities, get_chart_capabilities
 from .canvas import ChartCanvas
 from .codec import decode_spec, encode_spec
 from .schema import CHART_SPEC_SCHEMA, SPEC_VERSION
+from .table import TableSpec
 from .validator import ValidationResult, validate_schema, validate_spec
 
 __all__ = [
@@ -58,6 +59,7 @@ __all__ = [
     "SeriesType",
     "SeriesTypeName",
     "SPEC_VERSION",
+    "TableSpec",
     "Theme",
     "ThemeName",
     "ValidationResult",
@@ -70,4 +72,4 @@ __all__ = [
     "validate_spec",
 ]
 
-__version__ = "1.4.0+indicator.markers.inspector.resize.eligibility.axis.rejections.portfolio"
+__version__ = "1.8.0"

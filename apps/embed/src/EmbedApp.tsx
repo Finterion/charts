@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { ChartCanvas, ChartFromSpec } from '@finterion/charts-react';
+import { ChartCanvas, ChartFromSpec, DataTable, type TableSpec } from '@finterion/charts-react';
 import { decodeSpec, type ChartSpec, type ChartCanvasSpec } from '@finterion/charts-spec';
 
-type EmbedSpec = ChartSpec | ChartCanvasSpec;
+type EmbedSpec = ChartSpec | ChartCanvasSpec | TableSpec;
 
 /**
  * A static, iframe-friendly embed page for Finterion ChartSpecs.
@@ -127,9 +127,11 @@ export function EmbedApp() {
 
   return (
     <div style={{ width: '100vw', height: '100vh' }}>
-      {'kind' in spec && spec.kind === 'canvas'
-        ? <ChartCanvas spec={spec} />
-        : <ChartFromSpec spec={spec as ChartSpec} />}
+      {'kind' in spec && spec.kind === 'table'
+        ? <DataTable {...spec} height="100%" />
+        : 'kind' in spec && spec.kind === 'canvas'
+          ? <ChartCanvas spec={spec} />
+          : <ChartFromSpec spec={spec} />}
     </div>
   );
 }

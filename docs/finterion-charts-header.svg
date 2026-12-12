@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="320" viewBox="0 0 1120 320" role="img" aria-labelledby="title description">
+  <title id="title">Finterion Charts</title>
+  <desc id="description">The blue and gold Finterion logo beside a candlestick chart and a trade blotter, on a dark blue background.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1">
+      <stop stop-color="#08111f"/>
+      <stop offset="1" stop-color="#101c33"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#146eea" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#146eea" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="area" x2="0" y2="1">
+      <stop stop-color="#2a8dff" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#2a8dff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="logo-blue">
+      <stop stop-color="#0052ff"/>
+      <stop offset="1" stop-color="#009eff"/>
+    </linearGradient>
+    <linearGradient id="logo-gold">
+      <stop stop-color="#dba203"/>
+      <stop offset="1" stop-color="#ffc000"/>
+    </linearGradient>
+    <pattern id="grid" width="36" height="28" patternUnits="userSpaceOnUse">
+      <path d="M36 0H0V28" fill="none" stroke="#203655" stroke-width="1"/>
+    </pattern>
+    <clipPath id="frame">
+      <rect width="1120" height="320" rx="22"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1120" height="320" fill="url(#background)"/>
+    <ellipse cx="903" cy="106" rx="400" ry="270" fill="url(#halo)"/>
+    <path d="M2 318H1118" stroke="#263c5c" stroke-width="2"/>
+
+    <rect x="64" y="46" width="46" height="46" rx="12" fill="#12223b" stroke="#284165"/>
+    <g transform="translate(75 52) scale(.108)">
+      <path fill="url(#logo-blue)" d="M215.29,0v75.78c0,7.65-5.04,14.38-12.38,16.53L0,151.77v-75.78c0-7.65,5.04-14.38,12.38-16.53L215.29,0Z"/>
+      <path fill="url(#logo-blue)" d="M12.39,168.02c-7.34,2.15-12.39,8.88-12.39,16.53v80.48c0,10.45,5.57,19.88,14.24,25.04-7.82-18.36-4.58-33.26,28-42.13l55.25-16.18,64.62-18.91c7.34-2.15,12.39-8.88,12.39-16.54v-75.78L12.39,168.02Z"/>
+      <path fill="url(#logo-gold)" d="M14.25,290.09l.04.02s-.03-.02-.04-.03c0,0,0,0,0,.01Z"/>
+      <path fill="url(#logo-gold)" d="M42.25,247.95c-32.57,8.87-35.82,23.75-28.02,42.1l.05.05h0c4.44,1.93,8.99,3.58,13.63,4.94l57.94,16.97c5.82,1.71,11.65-2.66,11.65-8.72v-71.53l-55.25,16.18Z"/>
+    </g>
+    <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600" letter-spacing="2">
+      <text x="126" y="74" fill="#a5bfdf">FINANCIAL VISUALIZATION</text>
+      <rect x="65" y="242" width="82" height="29" rx="14.5" fill="#152743" stroke="#2e4b75"/>
+      <text x="106" y="261" text-anchor="middle" fill="#c2dbff">REACT</text>
+      <rect x="157" y="242" width="91" height="29" rx="14.5" fill="#152743" stroke="#2e4b75"/>
+      <text x="202.5" y="261" text-anchor="middle" fill="#c2dbff">PYTHON</text>
+    </g>
+    <g font-family="Inter, system-ui, -apple-system, Segoe UI, sans-serif">
+      <text x="61" y="170" fill="#f3f7ff" font-size="61" font-weight="750" letter-spacing="-2.5">Finterion <tspan fill="#7eb8ff">Charts</tspan></text>
+      <text x="65" y="207" fill="#aec1dc" font-size="18">Interactive charts. Searchable tables.</text>
+    </g>
+
+    <g transform="translate(615 39)">
+      <rect width="443" height="158" rx="12" fill="#0b1628" stroke="#304767"/>
+      <path d="M0 37H443" stroke="#213757"/>
+      <circle cx="18" cy="19" r="3" fill="#368fff"/>
+      <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">
+        <text x="30" y="23" fill="#cfdef2" font-weight="700">BTC / USD</text>
+        <text x="425" y="23" fill="#64dbb3" text-anchor="end">+2.84%</text>
+      </g>
+      <path d="M16 45H427V145H16Z" fill="url(#grid)"/>
+      <path d="M22 133L58 125L94 128L129 112L166 107L202 115L238 96L273 86L310 91L346 62L382 69L418 52V145H22Z" fill="url(#area)"/>
+      <path d="M22 133L58 125L94 128L129 112L166 107L202 115L238 96L273 86L310 91L346 62L382 69L418 52" fill="none" stroke="#559fff" stroke-width="1.5" stroke-linejoin="round"/>
+      <g fill="#46d5a7" stroke="#46d5a7">
+        <path d="M58 108v24m71-40v28m37-33v27m72-39v28m35-42v30m73-43v20m72-25v20"/>
+        <path d="M53 114h10v11H53zm71-15h10v12h-10zm37-6h10v13h-10zm72-11h10v14h-10zm35-14h10v15h-10zm73-15h10v11h-10zm72-5h10v10h-10z"/>
+      </g>
+      <g fill="#ff788f" stroke="#ff788f">
+        <path d="M94 111v22m108-36v27m108-49v24m72-44v25"/>
+        <path d="M89 116h10v10H89zm108-13h10v11h-10zm108-22h10v11h-10zm72-20h10v10h-10z"/>
+      </g>
+    </g>
+    <g transform="translate(655 209)" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">
+      <rect width="403" height="72" rx="10" fill="#0b1628" stroke="#304767"/>
+      <path d="M1 27H402V49H1Z" fill="#14233a"/>
+      <path d="M1 27H402M1 49H402" stroke="#263b59"/>
+      <text y="18" fill="#a8bfdb" font-size="10" font-weight="600" letter-spacing="1"><tspan x="15">TRADE FILLS</tspan><tspan x="190">SIDE</tspan><tspan x="388" text-anchor="end">PRICE</tspan></text>
+      <text y="42" fill="#e1edff"><tspan x="15">BTC/USD</tspan><tspan x="190" fill="#64dbb3">BUY</tspan><tspan x="388" text-anchor="end">68,420.00</tspan></text>
+      <text y="64" fill="#e1edff"><tspan x="15">ETH/USD</tspan><tspan x="190" fill="#ff91a3">SELL</tspan><tspan x="388" text-anchor="end">3,540.00</tspan></text>
+    </g>
+  </g>
+  <rect x=".5" y=".5" width="1119" height="319" rx="21.5" fill="none" stroke="#304767"/>
+</svg>

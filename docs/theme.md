@@ -5,13 +5,10 @@ Four built-in themes are available. Pass the theme name as a string to the
 
 | Name | Appearance |
 |------|-----------|
-| `'tradingview-light'` | White background, muted grid, green/red candles — matches TradingView's default light skin |
-| `'tradingview-dark'` | Dark navy background, same green/red palette |
+| `'finterion-light'` | White background, muted grid, and green/red candles |
+| `'finterion-dark'` | Dark navy background with the same green/red palette |
 | `'terminal-light'` | Cream/paper background, dark-green phosphor series — old line-printer aesthetic |
 | `'terminal-dark'` | Pure-black background, bright phosphor-green series, red down candles |
-
-The legacy names `'finterion-light'` and `'finterion-dark'` are kept as
-aliases for `'tradingview-light'` and `'tradingview-dark'` respectively.
 
 ---
 
@@ -21,7 +18,7 @@ aliases for `'tradingview-light'` and `'tradingview-dark'` respectively.
 import { Chart } from '@finterion/charts-react';
 
 // String name
-<Chart theme="tradingview-dark" data={data} panels={panels} />
+<Chart theme="finterion-dark" data={data} panels={panels} />
 <Chart theme="terminal-light"   data={data} panels={panels} />
 ```
 
@@ -35,14 +32,14 @@ import { useState } from 'react';
 import type { ThemeName } from '@finterion/charts-core';
 
 const THEMES: ThemeName[] = [
-  'tradingview-light',
-  'tradingview-dark',
+  'finterion-light',
+  'finterion-dark',
   'terminal-light',
   'terminal-dark',
 ];
 
 export function ThemePicker() {
-  const [theme, setTheme] = useState<ThemeName>('tradingview-dark');
+  const [theme, setTheme] = useState<ThemeName>('finterion-dark');
 
   return (
     <>
@@ -125,8 +122,8 @@ Available enum members:
 
 | Enum | String |
 |------|--------|
-| `Theme.tradingview_light` | `'tradingview-light'` |
-| `Theme.tradingview_dark` | `'tradingview-dark'` |
+| `Theme.finterion_light` | `'finterion-light'` |
+| `Theme.finterion_dark` | `'finterion-dark'` |
 | `Theme.terminal_light` | `'terminal-light'` |
 | `Theme.terminal_dark` | `'terminal-dark'` |
 

@@ -1070,6 +1070,7 @@ class ChartSpec:
     columns: dict[str, list[float | None]] = field(default_factory=dict)
     markers: list[Marker] = field(default_factory=list)
     decisions: list[dict[str, Any]] = field(default_factory=list)
+    annotations: list[dict[str, Any]] = field(default_factory=list)
     panels: list[Panel] = field(default_factory=list)
 
     # Convenience kwargs for Display so users don't have to construct it explicitly.
@@ -1111,6 +1112,7 @@ class ChartSpec:
         self.columns = {}
         self.markers = []
         self.decisions = []
+        self.annotations = []
         self.panels = []
 
     # ---- bars / columns / markers ------------------------------------------
@@ -1204,6 +1206,11 @@ class ChartSpec:
         self.decisions.append(decision)
         return self
 
+    def add_annotation(self, annotation: dict[str, Any]) -> "ChartSpec":
+        """Attach value context to a panel/series at a bar timestamp."""
+        self.annotations.append(annotation)
+        return self
+
     def add_markers(self, markers: Iterable[Marker]) -> "ChartSpec":
         self.markers.extend(markers)
         return self
@@ -1232,6 +1239,8 @@ class ChartSpec:
             data["markers"] = [m.to_dict() for m in self.markers]
         if self.decisions:
             data["decisions"] = self.decisions
+        if self.annotations:
+            data["annotations"] = self.annotations
         if data:
             spec["data"] = data
 

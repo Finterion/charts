@@ -41,6 +41,21 @@ def test_decision_builder_roundtrip_and_strict_schema():
     assert validate_schema(spec.to_dict()).ok
 
 
+def test_value_annotations_are_distinct_from_trade_decisions():
+    note = {
+        "panelId": "z", "time": 1700000000, "severity": "warning",
+        "label": "Partial coverage", "message": "Only one window contributed.",
+    }
+    spec = chart().add_annotation(note).to_dict()
+    assert spec["data"]["annotations"] == [note]
+    assert "decisions" not in spec["data"]
+    assert validate_spec(spec).ok
+    pytest.importorskip("jsonschema")
+    assert validate_schema(spec).ok
+    spec["data"]["annotations"][0] = dict(note, panelId="missing")
+    assert not validate_spec(spec).ok
+
+
 def test_optional_scores_extensible_status_and_no_decisions():
     assert "decisions" not in chart().to_dict()["data"]
     item = decision()

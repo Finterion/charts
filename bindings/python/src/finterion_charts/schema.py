@@ -54,6 +54,23 @@ CHART_SPEC_SCHEMA: dict[str, Any] = {
                     "type": "array",
                     "items": {"$ref": "#/$defs/decision"},
                 },
+                "annotations": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "required": ["panelId", "time", "severity", "label", "message"],
+                        "additionalProperties": False,
+                        "properties": {
+                            "panelId": {"type": "string", "minLength": 1},
+                            "seriesId": {"type": "string", "minLength": 1},
+                            "time": {"type": "number"},
+                            "severity": {"enum": ["info", "warning", "error"]},
+                            "label": {"type": "string", "minLength": 1},
+                            "message": {"type": "string", "minLength": 1},
+                            "code": {"type": "string"},
+                        },
+                    },
+                },
             },
         },
         "display": {"$ref": "#/$defs/display"},

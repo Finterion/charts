@@ -19,6 +19,7 @@ import type {
   BrandingOptions,
   BoxplotData,
   ChartOptions,
+  ChartValueAnnotation,
   DecisionAnnotation,
   DonutData,
   HBarData,
@@ -36,7 +37,7 @@ import type {
   TradeMarker,
   VBarData,
 } from '@finterion/charts-core';
-import { validateDecisions, validateDistributionData } from '@finterion/charts-core';
+import { isChartValueAnnotation, validateDecisions, validateDistributionData } from '@finterion/charts-core';
 import type { ChartCanvasSpec } from './canvas';
 
 // Re-export so consumers can `import type { LineStyle } from '@finterion/charts-spec'`.
@@ -81,6 +82,7 @@ export interface ChartSpec {
     /** Price or panel-targeted indicator markers. */
     markers?: TradeMarker[];
     decisions?: DecisionAnnotation[];
+    annotations?: readonly ChartValueAnnotation[];
   };
 
   display?: {
@@ -389,6 +391,23 @@ export function validateSpec(spec: unknown): ValidationResult {
   }
 
   if (s.data?.decisions !== undefined) errors.push(...validateDecisions(s.data.decisions, s.panels.filter(Boolean)));
+  if (s.data?.annotations !== undefined) {
+    if (!Array.isArray(s.data.annotations)) push('data.annotations must be an array');
+    else s.data.annotations.forEach((note, i) => {
+      if (!isChartValueAnnotation(note)) {
+        push(`data.annotations[${i}] is not a valid chart value annotation`);
+        return;
+      }
+      const panel = s.panels?.find((item) => item?.id === note.panelId);
+      if (!panel || (panel.kind !== 'price' && panel.kind !== 'indicator')) {
+        push(`data.annotations[${i}].panelId must reference a price/indicator panel`);
+      } else if (note.seriesId !== undefined
+        && !(panel.kind === 'indicator' && panel.indicator?.id === note.seriesId)
+        && !(Array.isArray(panel.overlays) && panel.overlays.some((overlay) => overlay?.id === note.seriesId))) {
+        push(`data.annotations[${i}].seriesId must reference a series in the panel`);
+      }
+    });
+  }
   return { ok: errors.length === 0, errors };
 }
 
@@ -414,6 +433,7 @@ export function compileSpec(spec: ChartSpec): CompiledChart {
 
   const options: ChartOptions = {
     decisions: spec.data?.decisions,
+    annotations: spec.data?.annotations,
     ...(spec.display?.theme !== undefined ? { theme: spec.display.theme } : {}),
     ...(spec.display?.background !== undefined ? { background: spec.display.background } : {}),
     ...(spec.display?.gridColor !== undefined ? { gridColor: spec.display.gridColor } : {}),

@@ -1,4 +1,5 @@
-import type { BrandingOptions, ChartOptions, DecisionAnnotation, OHLCBuffer, PanelSpec, ThemeTokens, TradeMarker, Viewport } from '../types';
+import type { BrandingOptions, ChartOptions, ChartValueAnnotation, DecisionAnnotation, OHLCBuffer, PanelSpec, ThemeTokens, TradeMarker, Viewport } from '../types';
+import { chartAnnotationPosition, createChartAnnotation, isChartValueAnnotation } from './valueAnnotations';
 import { DecisionIndex, DecisionInspector, decisionColor, decisionTypeKey, decisionTypeLabel, decisionX, renderDecisions, validateDecisions, type DecisionHit } from './decisions';
 import { resolveTheme } from '../themes';
 import { Panel, isTimePanel, type LegendMode, type PanelHooks } from './panel';
@@ -20,7 +21,7 @@ let nextControlsId = 0;
  * background). The wordmark uses `fill="currentColor"` so it inherits the
  * badge `color` option and adapts to dark vs. light themes automatically.
  */
-const DEFAULT_FINTERION_LOGO_SVG =
+export const DEFAULT_FINTERION_LOGO_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1522.56 312.4" width="78" height="16" aria-label="Finterion" style="display:block;flex:none">' +
   '<defs>' +
   '<linearGradient id="fcm1" x1="0" y1="75.89" x2="215.29" y2="75.89" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0052ff"/><stop offset="1" stop-color="#009eff"/></linearGradient>' +
@@ -63,6 +64,7 @@ export class Chart {
   private chartScrollContainer: HTMLDivElement;
   private decisionInspector: DecisionInspector;
   private decisions: DecisionAnnotation[] = [];
+  private valueAnnotations: ReturnType<typeof createChartAnnotation>[] = [];
   private decisionIndex = new DecisionIndex([], null);
   private hiddenDecisionTypes = new Set<string>();
   private chartControls: HTMLDivElement;
@@ -258,6 +260,7 @@ export class Chart {
     this.applyDisplayOptions(options);
     this.applyBranding(options.branding);
     if (options.decisions) this.setDecisions(options.decisions);
+    if (options.annotations) this.setAnnotations(options.annotations);
     if (options.interactive === false) {
       this.interactive = false;
       this.compareButton.disabled = true;
@@ -1643,6 +1646,33 @@ export class Chart {
     this.markDirty('series');
   }
 
+  setAnnotations(annotations: readonly ChartValueAnnotation[]) {
+    if (!Array.isArray(annotations) || !annotations.every(isChartValueAnnotation)) {
+      throw new TypeError('Invalid chart value annotations');
+    }
+    if (!annotations.length && !this.valueAnnotations.length) return;
+    for (const { el } of this.valueAnnotations) el.remove();
+    this.valueAnnotations = annotations.map(createChartAnnotation);
+    this.markDirty('series');
+  }
+
+  private positionValueAnnotations() {
+    for (const { annotation, el, detail } of this.valueAnnotations) {
+      const panel = this.panels.find((item) => item.spec.id === annotation.panelId);
+      const position = panel && this.buf && chartAnnotationPosition(annotation, panel, this.buf, this.viewport);
+      el.hidden = !position;
+      if (!panel || !position) continue;
+      if (el.parentElement !== panel.el) panel.el.append(el);
+      el.dataset.valueAnchor = position.hasValue ? 'point' : 'gap';
+      el.style.left = `${position.x}px`;
+      el.style.top = `${position.y}px`;
+      detail.style.left = position.x < panel.width / 2 ? '0' : '';
+      detail.style.right = position.x < panel.width / 2 ? '' : '0';
+      detail.style.top = position.y < panel.height / 2 ? '100%' : '';
+      detail.style.bottom = position.y < panel.height / 2 ? '' : '100%';
+    }
+  }
+
   setDecisions(decisions: DecisionAnnotation[]) {
     const errors = validateDecisions(decisions, this.panels.map(p => p.spec));
     if (errors.length) throw new Error(errors.join('\n'));
@@ -2091,6 +2121,7 @@ export class Chart {
           }, this.decisionIndex, p.spec.id);
           ctx.restore();
         }
+        this.positionValueAnnotations();
       }
     }
     if (this.dirty.overlay || this.dirty.series) {

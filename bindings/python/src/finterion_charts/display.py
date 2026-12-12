@@ -33,6 +33,7 @@ if TYPE_CHECKING:
 
     from .builder import ChartSpec
     from .canvas import ChartCanvas
+    from .table import TableSpec
 
 
 _BUNDLED_HTML_RESOURCE = ("_static", "embed.html")
@@ -100,15 +101,16 @@ def _open_html(spec: ChartSpec | ChartCanvas) -> Path:
     return path
 
 
-def _resolve_spec_dict(spec: "ChartSpec | ChartCanvas | dict[str, Any]") -> dict[str, Any]:
+def _resolve_spec_dict(spec: "ChartSpec | ChartCanvas | TableSpec | dict[str, Any]") -> dict[str, Any]:
     from .builder import ChartSpec
     from .canvas import ChartCanvas
+    from .table import TableSpec
 
-    if isinstance(spec, (ChartSpec, ChartCanvas)):
+    if isinstance(spec, (ChartSpec, ChartCanvas, TableSpec)):
         return spec.to_dict()
     if isinstance(spec, dict):
         return spec
-    raise TypeError(f"spec must be ChartSpec, ChartCanvas or dict, got {type(spec).__name__}")
+    raise TypeError(f"spec must be ChartSpec, ChartCanvas, TableSpec or dict, got {type(spec).__name__}")
 
 
 def _import_ipython() -> Any:
@@ -145,12 +147,12 @@ class _InlineChart:
 
 
 def display_inline(
-    spec: "ChartSpec | ChartCanvas | dict[str, Any]",
+    spec: "ChartSpec | ChartCanvas | TableSpec | dict[str, Any]",
     *,
     width: int | str = "100%",
     height: int | str = 480,
 ) -> Any:
-    """Render the chart inline using the embed bundle shipped in the wheel.
+    """Render a chart or table inline using the embed bundle shipped in the wheel.
 
     Returns an object with an ``_repr_html_`` method containing an
     ``<iframe srcdoc="…">``. No network access, no local server, no

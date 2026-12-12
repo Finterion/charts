@@ -11,6 +11,7 @@ import {
   type ThemeTokens,
   type TradeMarker,
   type DecisionAnnotation,
+  type ChartValueAnnotation,
   type Viewport,
 } from '@finterion/charts-core';
 
@@ -21,6 +22,7 @@ export interface ChartProps {
   theme?: ThemeTokens | ThemeName;
   markers?: TradeMarker[];
   decisions?: DecisionAnnotation[];
+  annotations?: readonly ChartValueAnnotation[];
   viewport?: Viewport;
   onViewportChange?: (vp: Viewport) => void;
   /**
@@ -216,6 +218,10 @@ export function Chart(props: ChartProps) {
   useEffect(() => {
     chartRef.current?.setDecisions(props.decisions ?? []);
   }, [props.decisions]);
+
+  useEffect(() => {
+    chartRef.current?.setAnnotations(props.annotations ?? []);
+  }, [props.annotations]);
 
   useEffect(() => {
     if (!chartRef.current || !props.theme) return;
