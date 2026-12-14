@@ -1,5 +1,12 @@
 # @finterion/charts-standalone
 
+## 1.1.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @finterion/charts-spec@1.7.0
+
 ## 1.1.0
 
 ### Minor Changes

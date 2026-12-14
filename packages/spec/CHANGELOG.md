@@ -1,5 +1,12 @@
 # @finterion/charts-spec
 
+## 1.7.0
+
+### Patch Changes
+
+- Updated dependencies [[`cc80a5e`](https://github.com/Finterion/charts/commit/cc80a5e7d262966d2a67dd32ef7a09e6ea0fc8df)]:
+  - @finterion/charts-core@1.7.0
+
 ## 1.6.0
 
 ### Minor Changes
