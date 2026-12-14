@@ -1,5 +1,13 @@
 # @finterion/charts-core
 
+## 1.7.0
+
+### Minor Changes
+
+- [#6](https://github.com/Finterion/charts/pull/6) [`cc80a5e`](https://github.com/Finterion/charts/commit/cc80a5e7d262966d2a67dd32ef7a09e6ea0fc8df) Thanks [@MDUYN](https://github.com/MDUYN)! - Size heatmap row-label spacing from the rendered text so strategy names fit alongside monthly and yearly return cells.
+
+  Replace the side toolbar on heatmap-only charts with compact fullscreen, copy/save PNG, and cell zoom controls.
+
 ## 1.6.0
 
 ### Minor Changes
