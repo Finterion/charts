@@ -54,6 +54,7 @@ export class Panel {
   headerHeight = 0;
   /** User-applied Y zoom factor (1 = autoscale, >1 = compressed/zoomed-out, <1 = expanded). */
   yScale = 1;
+  heatmapZoom = 1;
   manualYRange: [number, number] | null = null;
   /** True when collapsed via the title toggle — chart will skip rendering data. */
   collapsed = false;
@@ -195,7 +196,9 @@ export class Panel {
       if (this.spec.overlays) for (const o of this.spec.overlays) if (!o.hidden) renderIndicator(layout, o);
       if (buf && markers.length) renderMarkers(layout, buf, markersForPanel(markers, this.spec));
     } else if (this.spec.kind === 'heatmap' && this.spec.heatmap) {
-      renderHeatmap(ctx, this.width, dataHeight, this.spec.heatmap, theme);
+      const zoom = this.heatmapZoom;
+      if (zoom !== 1) ctx.scale(zoom, zoom);
+      renderHeatmap(ctx, this.width / zoom, dataHeight / zoom, this.spec.heatmap, theme);
     } else if (this.spec.kind === 'hbar' && this.spec.hbar) {
       renderHBar(ctx, this.width, dataHeight, this.spec.hbar, theme);
     } else if (this.spec.kind === 'vbar' && this.spec.vbar) {

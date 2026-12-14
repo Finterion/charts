@@ -158,6 +158,10 @@ the long-entry toggle. All types are initially visible.
 
 Left-toolbar buttons show descriptive tooltips on pointer hover or keyboard focus,
 including the control that restores a hidden toolbar.
+Heatmap-only charts instead show a compact horizontal row with fullscreen,
+image capture (copy or download PNG), and cell/label zoom controls. Zoom ranges
+from 100% to 300% in 25% steps, with scrolling for the enlarged grid. Mixed
+charts retain the full side toolbar.
 
 **Indicator outputs** is an opt-in click-to-pin mode for time-based indicator
 panes and price panes with overlays. Its scrollable title readout includes the

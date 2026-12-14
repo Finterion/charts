@@ -113,6 +113,29 @@ function panel() {
   return { value, ctx };
 }
 
+describe('Panel heatmap zoom', () => {
+  it('scales cell labels and draws the grid in logical coordinates', () => {
+    const { value, ctx } = panel();
+    const series = {
+      ...ctx, clearRect: vi.fn(), translate: vi.fn(), scale: vi.fn(),
+      fillRect: vi.fn(), strokeRect: vi.fn(),
+    };
+    value.seriesCtx = series as unknown as CanvasRenderingContext2D;
+    value.spec = {
+      id: 'returns', kind: 'heatmap', weight: 1,
+      heatmap: { rows: ['2025'], cols: ['Jan'], values: [[0.1]] },
+    };
+    value.height = 400;
+    value.headerHeight = 20;
+    value.heatmapZoom = 2;
+    value.drawSeries(finterionDark, { startIdx: 0, endIdx: 0 }, null, []);
+    expect(series.translate).toHaveBeenCalledWith(0, 20);
+    expect(series.scale).toHaveBeenCalledWith(2, 2);
+    expect(series.fillRect).toHaveBeenCalledWith(44.5, 6.5, 447, 165);
+    expect(series.restore).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('Panel sparse indicator autoscaling', () => {
   function sampledPanel() {
     const { value } = panel();

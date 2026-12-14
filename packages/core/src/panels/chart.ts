@@ -69,6 +69,10 @@ export class Chart {
   private hiddenDecisionTypes = new Set<string>();
   private chartControls: HTMLDivElement;
   private showToolbarButton!: HTMLButtonElement;
+  private toolbarHidden = false;
+  private heatmapZoom = 1;
+  private heatmapZoomInButton!: HTMLButtonElement;
+  private heatmapZoomOutButton!: HTMLButtonElement;
   private comparisonInspector: ComparisonInspector;
   private compareButton!: HTMLButtonElement;
   private comparing = false;
@@ -224,7 +228,6 @@ export class Chart {
     this.chartControls.setAttribute('role', 'toolbar');
     this.chartControls.setAttribute('aria-label', 'Chart display controls');
     this.chartControls.setAttribute('aria-orientation', 'vertical');
-    this.chartControls.style.cssText = 'display:flex;flex-direction:column;flex:0 0 48px;box-sizing:border-box;gap:8px;padding:8px 5px;align-items:center;overflow-y:auto;border-right:1px solid;font-size:12px;';
     this.frame.prepend(this.chartControls);
     this.chartCol.appendChild(this.panelsContainer);
     this.chartCol.appendChild(this.bottomAxis);
@@ -379,6 +382,7 @@ export class Chart {
     this.applyTitleSpace();
     this.applyCollapsedFlex();
     this.applyTimeAxisVisibility();
+    this.syncChartControls();
     this.renderComparison();
     this.markDirty('base', 'series', 'overlay');
     this.requestResize();
@@ -720,9 +724,43 @@ export class Chart {
     this.markDirty('series', 'overlay');
   }
 
+  private syncChartControls() {
+    const heatmapOnly = this.panels.length > 0 && this.panels.every(panel => panel.spec.kind === 'heatmap');
+    this.frame.style.flexDirection = heatmapOnly ? 'column' : 'row';
+    this.chartControls.setAttribute('data-heatmap-only', String(heatmapOnly));
+    this.chartControls.setAttribute('aria-orientation', heatmapOnly ? 'horizontal' : 'vertical');
+    this.chartControls.style.display = heatmapOnly || !this.toolbarHidden ? 'flex' : 'none';
+    this.showToolbarButton.style.display = !heatmapOnly && this.toolbarHidden ? 'flex' : 'none';
+    for (const button of this.chartControls.querySelectorAll('button')) {
+      const zoom = button === this.heatmapZoomInButton || button === this.heatmapZoomOutButton;
+      const visible = heatmapOnly ? zoom || button === this.fullscreenButton || button === this.captureButton : !zoom;
+      button.style.display = visible ? 'flex' : 'none';
+    }
+    if (!heatmapOnly) this.heatmapZoom = 1;
+    this.applyHeatmapZoom();
+  }
+
+  private applyHeatmapZoom() {
+    const zoom = this.heatmapZoom;
+    this.root.style.width = `${zoom * 100}%`;
+    this.root.style.height = `${zoom * 100}%`;
+    this.root.style.flex = zoom === 1 ? '1 1 0' : '0 0 auto';
+    for (const panel of this.panels) panel.heatmapZoom = zoom;
+    this.heatmapZoomInButton.disabled = zoom >= 3;
+    this.heatmapZoomOutButton.disabled = zoom <= 1;
+  }
+
   private createChartControls() {
     const style = document.createElement('style');
     style.textContent = `
+      .finterion-chart-tools {
+        display:flex;flex-direction:column;flex:0 0 48px;box-sizing:border-box;gap:8px;
+        padding:8px 5px;align-items:center;overflow-y:auto;border-right:1px solid;font-size:12px;
+      }
+      .finterion-chart-tools[data-heatmap-only="true"] {
+        flex-direction:row;flex:0 0 44px;padding:4px 8px;overflow-y:visible;
+        border-right:0;border-bottom:1px solid;
+      }
       .finterion-chart-tools button {
         display:flex;align-items:center;justify-content:center;flex:0 0 36px;width:36px;height:36px;
         padding:0;border:1px solid transparent;border-radius:6px;background:transparent;color:inherit;cursor:pointer;
@@ -943,10 +981,22 @@ export class Chart {
     this.showToolbarButton.innerHTML = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
     this.showToolbarButton.style.cssText = 'display:none;position:absolute;left:0;top:8px;z-index:40;align-items:center;justify-content:center;width:24px;height:36px;padding:0;border:1px solid;border-radius:0 5px 5px 0;cursor:pointer;';
     this.frame.appendChild(this.showToolbarButton);
+    this.heatmapZoomInButton = tool('Zoom in', '<circle cx="10" cy="10" r="6"/><path d="M7 10h6m-3-3v6m4.5 1.5L21 21"/>',
+      'Enlarge heatmap cells and labels by 25%, up to 300%. Scroll to see the rest of the grid.');
+    this.heatmapZoomOutButton = tool('Zoom out', '<circle cx="10" cy="10" r="6"/><path d="M7 10h6m1.5 4.5L21 21"/>',
+      'Reduce heatmap cells and labels by 25%, down to the original size.');
+    for (const [button, step] of [[this.heatmapZoomInButton, 0.25], [this.heatmapZoomOutButton, -0.25]] as const) {
+      button.removeAttribute('aria-pressed');
+      button.addEventListener('click', () => {
+        this.heatmapZoom = Math.max(1, Math.min(3, this.heatmapZoom + step));
+        this.applyHeatmapZoom();
+        this.requestResize();
+      });
+    }
     const setToolbarHidden = (hidden: boolean) => {
       if (hidden) this.closeDrawingMenu();
-      this.chartControls.style.display = hidden ? 'none' : 'flex';
-      this.showToolbarButton.style.display = hidden ? 'flex' : 'none';
+      this.toolbarHidden = hidden;
+      this.syncChartControls();
       hideButton.setAttribute('aria-expanded', String(!hidden));
       this.showToolbarButton.setAttribute('aria-expanded', String(!hidden));
       (hidden ? this.showToolbarButton : timeAxisButton).focus();
@@ -956,7 +1006,8 @@ export class Chart {
     this.showToolbarButton.addEventListener('click', () => setToolbarHidden(false));
     this.chartControls.addEventListener('keydown', e => {
       if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
-      const buttons = Array.from(this.chartControls.querySelectorAll('button')).filter(button => !button.disabled);
+      const buttons = Array.from(this.chartControls.querySelectorAll('button'))
+        .filter(button => !button.disabled && button.style.display !== 'none');
       if (!buttons.length) return;
       e.preventDefault();
       const index = buttons.findIndex(button => button === document.activeElement);
@@ -964,6 +1015,7 @@ export class Chart {
         : (index + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
       buttons[next]!.focus();
     });
+    this.syncChartControls();
   }
 
   private createDrawingMenu(controlsId: number) {
