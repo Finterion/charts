@@ -9,6 +9,7 @@ import { App } from './App';
 import { LineChartDemo } from './LineChartDemo';
 import { DrawingToolsDemo } from './DrawingToolsDemo';
 import { MonthlyChartDemo } from './MonthlyChartDemo';
+import { ReturnsHeatmapDemo } from './ReturnsHeatmapDemo';
 import { BarChartsDemo } from './BarChartsDemo';
 import { TrainTestDemo } from './TrainTestDemo';
 import { SuperTrendDemo } from './SuperTrendDemo';
@@ -56,6 +57,12 @@ const SECTIONS: Section[] = [
     label: 'Monthly Returns',
     description: 'Synthetic 11-year monthly returns heatmap · terminal-green style',
     Component: MonthlyChartDemo,
+  },
+  {
+    id: 'returns-heatmap',
+    label: 'Returns Heatmaps',
+    description: 'Monthly calendars, compounded yearly returns, and four-strategy comparisons',
+    Component: ReturnsHeatmapDemo,
   },
   {
     id: 'bar-charts',

@@ -19,6 +19,7 @@
 - **Decision inspection.** See decision markers in context and compare prices and indicator values across timestamps.
 - **Chart controls.** Zoom a time/value region with Shift + drag, zoom the Y-axis independently, pin indicator outputs, collapse panels, enter fullscreen, or copy and download a PNG.
 - **Distribution panels.** Add donut and box plots alongside time-series views.
+- **Returns heatmaps.** Show monthly calendars, compounded annual returns, and multi-strategy comparisons with [heatmap panels](docs/heatmap_chart.md). Try **Returns Heatmaps** (`#returns-heatmap`) in the [playground](apps/playground), or open `/?demo=returns`.
 - **Tables, search and filtering.** Search across columns, filter by column, and switch between continuous scrolling and pagination. The 100,000-row demo renders only the rows near the viewport.
 - **Themes.** Charts and tables share Finterion light, dark, and phosphor-terminal [themes](docs/theme.md).
 - **HTML embedding, React, and Python.** Use React, embed charts with a [JSON spec](docs/spec.md), or render interactive views offline in Python notebooks with pandas, Polars, or plain Python rows.

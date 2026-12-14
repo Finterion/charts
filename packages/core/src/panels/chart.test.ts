@@ -193,6 +193,7 @@ describe('Chart pointer coordinates', () => {
     chart['applyTitleSpace'] = vi.fn();
     chart['applyCollapsedFlex'] = vi.fn();
     chart['applyTimeAxisVisibility'] = vi.fn();
+    chart['syncChartControls'] = vi.fn();
     chart['renderComparison'] = vi.fn();
     chart['requestResize'] = vi.fn();
     vi.stubGlobal('document', {
@@ -318,6 +319,7 @@ describe('Chart pointer coordinates', () => {
     addEventListener(name: string, listener: () => void | Promise<void>) { this.listeners.set(name, listener); }
     append(...children: ControlElement[]) { this.children.push(...children); }
     appendChild(child: ControlElement) { this.children.push(child); return child; }
+    querySelectorAll() { return this.children; }
     replaceChildren(...children: ControlElement[]) { this.children = children; }
     click() { return this.listeners.get('click')?.(); }
     dispatch(name: string, event: unknown) {
@@ -349,6 +351,9 @@ describe('Chart pointer coordinates', () => {
       const frame = new ControlElement();
       chart['chartControls'] = toolbar as unknown as HTMLDivElement;
       chart['frame'] = frame as unknown as HTMLDivElement;
+      chart['root'] = new ControlElement() as unknown as HTMLDivElement;
+      chart['heatmapZoom'] = 1;
+      chart['toolbarHidden'] = false;
       chart['requestResize'] = vi.fn();
       chart['panels'].forEach((panel, index) => {
         panel.collapsed = false;
@@ -369,6 +374,57 @@ describe('Chart pointer coordinates', () => {
       chart['syncDecisionLegend']();
       return { chart, toolbar, frame, doc, setDecisions };
     }
+
+    it('shows only fullscreen, capture and cell zoom for heatmap-only charts', async () => {
+      const { chart, toolbar, frame, doc } = controls();
+      for (const panel of chart['panels']) panel.spec.kind = 'heatmap';
+      chart['syncChartControls']();
+      expect(toolbar.children.filter(button => button.style.display !== 'none')
+        .map(button => button.attributes.get('aria-label'))).toEqual([
+        'Enter fullscreen', 'Capture chart', 'Zoom in', 'Zoom out',
+      ]);
+      expect(frame.style.flexDirection).toBe('column');
+      expect(toolbar.attributes.get('aria-orientation')).toBe('horizontal');
+      expect(chart['showToolbarButton'].style.display).toBe('none');
+      Object.assign(doc, { activeElement: chart['fullscreenButton'] });
+      toolbar.dispatch('keydown', { key: 'ArrowDown', preventDefault: vi.fn() });
+      expect(chart['captureButton'].focus).toHaveBeenCalledOnce();
+      expect(chart['heatmapZoomOutButton'].disabled).toBe(true);
+      const zoomIn = chart['heatmapZoomInButton'] as unknown as ControlElement;
+      await zoomIn.click();
+      expect(chart['root'].style.width).toBe('125%');
+      expect(chart['root'].style.height).toBe('125%');
+      expect(chart['panels'].map(panel => panel.heatmapZoom)).toEqual([1.25, 1.25]);
+      expect(chart['heatmapZoomOutButton'].disabled).toBe(false);
+      for (let i = 0; i < 12; i++) await zoomIn.click();
+      expect(chart['heatmapZoom']).toBe(3);
+      expect(zoomIn.disabled).toBe(true);
+      const zoomOut = chart['heatmapZoomOutButton'] as unknown as ControlElement;
+      for (let i = 0; i < 12; i++) await zoomOut.click();
+      expect(chart['heatmapZoom']).toBe(1);
+      expect(zoomOut.disabled).toBe(true);
+    });
+
+    it('restores the full toolbar and original layout when heatmaps become a mixed chart', async () => {
+      const { chart, toolbar, frame } = controls();
+      await toolbar.children[8]!.click();
+      for (const panel of chart['panels']) panel.spec.kind = 'heatmap';
+      chart['syncChartControls']();
+      expect(toolbar.style.display).toBe('flex');
+      await (chart['heatmapZoomInButton'] as unknown as ControlElement).click();
+      chart['panels'][0]!.spec.kind = 'price';
+      chart['syncChartControls']();
+      expect(chart['heatmapZoom']).toBe(1);
+      expect(chart['root'].style.width).toBe('100%');
+      expect(chart['root'].style.flex).toBe('1 1 0');
+      expect(frame.style.flexDirection).toBe('row');
+      expect(toolbar.style.display).toBe('none');
+      expect(chart['showToolbarButton'].style.display).toBe('flex');
+      expect(chart['heatmapZoomInButton'].style.display).toBe('none');
+      await (chart['showToolbarButton'] as unknown as ControlElement).click();
+      expect(toolbar.style.display).toBe('flex');
+      expect(toolbar.children.slice(0, 9).every(button => button.style.display === 'flex')).toBe(true);
+    });
 
     it.each(['trendline', 'info', 'retracement', 'channel'] as const)(
       'opens the %s editor on a single click but not on a drag',
@@ -645,10 +701,10 @@ describe('Chart pointer coordinates', () => {
 
     it('filters each decision type consistently from rendering, hit testing and inspector choices', async () => {
       const { chart, toolbar, setDecisions } = controls();
-      expect(toolbar.children.map(c => c.attributes.get('aria-label'))).toEqual([
+      expect(toolbar.children.filter(c => c.style.display !== 'none').map(c => c.attributes.get('aria-label'))).toEqual([
         'X axis placement', 'Compare points', 'Panel visibility', 'Enter fullscreen', 'Zoom out to all data', 'Indicator outputs', 'Capture chart', 'Tools', 'Hide toolbar',
       ]);
-      expect(toolbar.children.map(c => c.attributes.get('aria-pressed'))).toEqual([undefined, 'false', undefined, 'false', undefined, 'false', undefined, 'false', undefined]);
+      expect(toolbar.children.filter(c => c.style.display !== 'none').map(c => c.attributes.get('aria-pressed'))).toEqual([undefined, 'false', undefined, 'false', undefined, 'false', undefined, 'false', undefined]);
       for (let i = 0; i < 5; i++) {
         chart['panels'][0]!.legendControls[i]!.onToggle();
         chart['syncDecisionLegend']();
@@ -736,7 +792,8 @@ describe('Chart pointer coordinates', () => {
     it('shows readable hints on pointer hover and keyboard focus, including the collapsed toolbar button', () => {
       const { chart, toolbar } = controls();
       const tooltip = chart['toolTooltip'] as unknown as ControlElement;
-      for (const button of [...toolbar.children, chart['showToolbarButton'] as unknown as ControlElement]) {
+      for (const button of [...toolbar.children.filter(child => child.style.display !== 'none'),
+        chart['showToolbarButton'] as unknown as ControlElement]) {
         expect(button.attributes.get('aria-description')).toBeTruthy();
         for (const [show, hide] of [['pointerenter', 'pointerleave'], ['focus', 'blur']]) {
           button.listeners.get(show!)?.();

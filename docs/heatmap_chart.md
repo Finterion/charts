@@ -14,6 +14,13 @@ A heatmap is self-contained, so it does not need OHLC data. Define:
 The examples below render monthly returns. Values are decimal returns, so
 `0.034` means `3.4%`.
 
+Charts containing only heatmap panels use a compact horizontal control row
+instead of the full side toolbar. It provides fullscreen, **Capture chart**
+(copy image or download PNG), and **Zoom in / Zoom out**. Zoom enlarges cells
+and labels in 25% steps from 100% to 300%; scroll to see the rest of the grid.
+Image capture saves the currently visible chart viewport, without the controls.
+Charts combining heatmaps with other panel kinds retain the full toolbar.
+
 ## React
 
 Pass a `kind: 'heatmap'` panel to `Chart`. The panel's `format` and
@@ -80,6 +87,79 @@ heatmap: {
   },
 }
 ```
+
+## Monthly and Yearly Strategy Comparisons
+
+Run the playground and open `http://localhost:5173/?demo=returns` for a
+standalone demo, or select **Returns Heatmaps** in the full playground.
+The demo includes:
+
+- A year-by-month calendar with a compounded **Year** column and strategy selector.
+- Multiple strategies as rows, with months as columns and a year selector.
+- Multiple strategies as rows, with years as columns.
+- A shared red/neutral/green color domain across all views and an expandable
+  table of exact formatted values.
+
+All returns in the demo are synthetic. Missing months remain `null`, including
+months before a strategy's inception. An annual return is only displayed when
+all twelve months are available; an incomplete year is not silently treated as
+a full year or a zero return.
+
+For your own data, reuse the existing heatmap panel. This React example compares
+two strategies over a year and appends the annual compound return:
+
+```tsx
+import { Chart } from '@finterion/charts-react';
+import type { PanelSpec } from '@finterion/charts-core';
+
+const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+                'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const strategies = [
+  { name: 'Trend following', returns: [0.02, -0.01, 0.03, 0.01, 0, 0.02,
+                                     -0.02, 0.01, 0.04, -0.01, 0.02, 0.01] },
+  { name: 'Mean reversion', returns: [-0.01, 0.02, 0.01, 0.02, -0.01, 0.01,
+                                    0.03, 0, -0.01, 0.02, 0.01, 0.02] },
+];
+
+function annualReturn(values: (number | null)[]): number | null {
+  if (values.length !== 12) return null;
+  let growth = 1;
+  for (const value of values) {
+    if (value === null) return null;
+    growth *= 1 + value;
+  }
+  return growth - 1;
+}
+
+const panels: PanelSpec[] = [{
+  id: 'strategy-returns',
+  kind: 'heatmap',
+  weight: 1,
+  heatmap: {
+    rows: strategies.map(s => s.name),
+    cols: [...months, 'Year'],
+    values: strategies.map(s => [...s.returns, annualReturn(s.returns)]),
+    format: value => `${(value * 100).toFixed(1)}%`,
+    range: 0.35,
+  },
+}];
+
+export function StrategyReturns() {
+  return (
+    <div style={{ overflowX: 'auto' }}>
+      <Chart panels={panels} theme="finterion-light" showTimeAxis={false}
+        style={{ minWidth: 960, height: 240 }} />
+    </div>
+  );
+}
+```
+
+For a yearly comparison, set `cols` to year labels such as `['2024', '2025']`
+and make each strategy's values array contain its compounded returns for those
+years. Annual returns are `product(1 + monthlyReturn) - 1`, **not** the sum of
+monthly returns. For example, +10% followed by -10% is -1%, not 0%.
+Use the same explicit `range` for all comparable panels; colors beyond either
+endpoint saturate. Percent text retains the actual value.
 
 ## Python
 

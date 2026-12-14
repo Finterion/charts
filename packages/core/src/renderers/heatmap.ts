@@ -10,16 +10,21 @@ export function renderHeatmap(
   data: HeatmapData,
   theme: ThemeTokens,
 ) {
+  const rows = data.rows.length;
+  const cols = data.cols.length;
+  if (rows === 0 || cols === 0) return;
+  ctx.save();
+  ctx.font = FONT;
   const { line, text } = axisColors(theme);
-  const padL = 44;
+  const labelInset = data.yLabel ? 24 : 6;
+  let labelWidth = 0;
+  for (const label of data.rows) labelWidth = Math.max(labelWidth, ctx.measureText(label).width);
+  const padL = Math.max(44, Math.min(width * 0.4, labelWidth + labelInset + 6));
   const padR = 8;
   const padT = 6;
   const padB = data.xLabel ? 26 : 18;
   const innerW = Math.max(1, width - padL - padR);
   const innerH = Math.max(1, height - padT - padB);
-  const rows = data.rows.length;
-  const cols = data.cols.length;
-  if (rows === 0 || cols === 0) return;
   const cellW = innerW / cols;
   const cellH = innerH / rows;
 
@@ -32,15 +37,13 @@ export function renderHeatmap(
   const scale = data.colorScale ?? divergingScale;
   const fmt = data.format ?? ((v: number) => v.toFixed(1));
 
-  ctx.save();
-  ctx.font = FONT;
   ctx.fillStyle = text;
 
   // y-axis labels (rows).
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
   for (let r = 0; r < rows; r++) {
-    ctx.fillText(data.rows[r] ?? '', padL - 6, padT + r * cellH + cellH / 2);
+    ctx.fillText(data.rows[r] ?? '', padL - 6, padT + r * cellH + cellH / 2, padL - labelInset - 6);
   }
 
   // x-axis labels (cols).
