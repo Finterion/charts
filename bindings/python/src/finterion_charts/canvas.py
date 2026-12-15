@@ -7,7 +7,7 @@ from os import PathLike
 from pathlib import Path
 from typing import Any, Literal
 
-from .builder import ChartSpec
+from .builder import ChartSpec, Theme, ThemeName
 from .validator import validate_spec
 
 
@@ -23,6 +23,7 @@ class ChartCanvas:
         selector: Mapping[str, str] | None = None,
         selected: Sequence[str] | None = None,
         layout_toggle: bool = True,
+        theme: ThemeName | Theme | None = None,
     ) -> None:
         self.title = title
         self.charts = dict(charts)
@@ -32,6 +33,7 @@ class ChartCanvas:
         self.selector = dict(selector) if selector is not None else {"type": "tabs", "label": "Chart"}
         self.selected = list(selected) if selected is not None else None
         self.layout_toggle = layout_toggle
+        self.theme = theme
         self.to_dict()
 
     def to_dict(self) -> dict[str, Any]:
@@ -44,6 +46,8 @@ class ChartCanvas:
                 raise ValueError(f"{name} must be a positive integer")
         if not isinstance(self.layout_toggle, bool):
             raise ValueError("layout_toggle must be boolean")
+        if self.theme is not None and self.theme not in tuple(Theme):
+            raise ValueError(f"unsupported canvas theme: {self.theme!r}")
         if (
             self.selector.get("type") not in ("dropdown", "tabs", "multiselect", "checkboxes")
             or set(self.selector) - {"type", "label"}
@@ -67,6 +71,8 @@ class ChartCanvas:
             "chartHeight": self.chart_height, "selector": dict(self.selector),
             "layoutToggle": self.layout_toggle,
         }
+        if self.theme is not None:
+            result["theme"] = str(self.theme)
         if self.selected is not None:
             if (
                 any(not isinstance(key, str) or key not in charts for key in self.selected)

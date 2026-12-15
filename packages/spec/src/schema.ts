@@ -378,6 +378,11 @@ export const CHART_SPEC_SCHEMA = {
               required: ['kind', 'rows', 'cols', 'values'],
               properties: {
                 kind: { const: 'heatmap' },
+                rowLabelWidth: { type: 'number', minimum: 0 },
+                cellLabelSuffixes: {
+                  type: 'array',
+                  items: { type: 'array', items: { type: ['string', 'null'] } },
+                },
                 rows: { type: 'array', items: { type: 'string' } },
                 cols: { type: 'array', items: { type: 'string' } },
                 values: {
@@ -458,6 +463,13 @@ export const CHART_SPEC_SCHEMA = {
                 kind: { const: 'histogram' },
                 values: { type: 'array', items: { type: 'number' } },
                 bins: { type: 'integer', minimum: 1 },
+                positiveColor: { $ref: '#/$defs/color' },
+                negativeColor: { $ref: '#/$defs/color' },
+                frequency: { enum: ['count', 'percent'] },
+                xRange: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 },
+                yMax: { type: 'number', exclusiveMinimum: 0 },
+                showZero: { type: 'boolean' },
+                showMedian: { type: 'boolean' },
                 color: { $ref: '#/$defs/color' },
                 showMean: { type: 'boolean' },
                 formatX: { $ref: '#/$defs/formatDirective' },

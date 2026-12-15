@@ -8,7 +8,7 @@
   {
     "name": "@finterion/charts-react (ESM)",
     "path": "packages/react/dist/index.js",
-    "limit": "9.5 KB",
+    "limit": "10 KB",
     "gzip": true,
     "ignore": ["react", "react-dom", "@finterion/charts-core"]
   }

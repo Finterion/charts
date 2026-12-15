@@ -172,6 +172,28 @@ def validate_spec(spec: Any) -> ValidationResult:
             errors.append(f"panels[{i}].weight must be a positive number")
         if "collapsible" in p and not isinstance(p["collapsible"], bool):
             errors.append(f"panels[{i}].collapsible must be a boolean")
+        if kind == "heatmap" and "rowLabelWidth" in p:
+            width = p["rowLabelWidth"]
+            if (
+                not isinstance(width, (int, float)) or isinstance(width, bool)
+                or not isfinite(width) or width < 0
+            ):
+                errors.append(f"panels[{i}].rowLabelWidth must be a finite non-negative number")
+        if kind == "heatmap" and "cellLabelSuffixes" in p:
+            suffixes, rows, cols = p["cellLabelSuffixes"], p.get("rows"), p.get("cols")
+            if (
+                not all(isinstance(item, list) for item in (suffixes, rows, cols))
+                or len(suffixes) != len(rows)
+                or any(
+                    not isinstance(row, list) or len(row) != len(cols)
+                    or any(value is not None and not isinstance(value, str) for value in row)
+                    for row in suffixes
+                )
+            ):
+                errors.append(
+                    f"panels[{i}].cellLabelSuffixes must match the heatmap dimensions "
+                    "and contain strings or null"
+                )
         if kind in ("donut", "boxplot"):
             errors.extend(f"panels[{i}].{error}" for error in _distribution_errors(kind, p))
 

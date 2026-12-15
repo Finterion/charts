@@ -25,6 +25,7 @@ from finterion_charts import (
     align_by_duration,
     get_chart_capabilities,
     validate_schema,
+    validate_spec,
 )
 
 
@@ -159,6 +160,45 @@ def test_self_contained_panels_compile_without_bars():
         .add_panel(Scatter(id="s", weight=1, points=[(0.0, 0.1), (1.0, 0.2)]))
     )
     spec.validate()
+
+
+def test_heatmap_row_label_width_round_trips():
+    spec = ChartSpec().add_panel(Heatmap(
+        id="returns", weight=1, rows=["Moving average crossover"],
+        cols=["Jan"], values=[[0.01]], row_label_width=220,
+    )).validate().to_dict()
+    assert spec["panels"][0]["rowLabelWidth"] == 220
+    assert validate_schema(spec).ok
+
+
+def test_heatmap_cell_label_suffixes_preserve_numeric_values():
+    panel = Heatmap(
+        id="returns", weight=1, rows=["Strategy"], cols=["2024", "2025"],
+        values=[[-0.136, 0.1]], format="pct1",
+        cell_label_suffixes=[[" (partial)", None]],
+    )
+    spec = ChartSpec().add_panel(panel).validate().to_dict()
+    assert spec["panels"][0]["cellLabelSuffixes"] == [[" (partial)", None]]
+    assert spec["panels"][0]["values"] == [[-0.136, 0.1]]
+    assert validate_schema(spec).ok
+    panel.cell_label_suffixes = [[" (partial)"]]
+    assert not validate_spec(ChartSpec().add_panel(panel).to_dict()).ok
+
+
+@pytest.mark.parametrize("width", [-1, float("nan"), float("inf"), True, "220"])
+def test_heatmap_rejects_invalid_row_label_width(width):
+    with pytest.raises(ValueError, match="row_label_width"):
+        Heatmap(id="returns", weight=1, row_label_width=width).to_dict()
+    result = validate_spec({
+        "version": 1,
+        "panels": [{
+            "id": "returns", "kind": "heatmap", "weight": 1,
+            "rows": ["Name"], "cols": ["Jan"], "values": [[0]],
+            "rowLabelWidth": width,
+        }],
+    })
+    assert not result.ok
+    assert any("rowLabelWidth" in error for error in result.errors)
 
 
 def test_vbar_panel_serialises_all_options():

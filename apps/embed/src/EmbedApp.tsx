@@ -125,13 +125,19 @@ export function EmbedApp() {
     );
   }
 
+  if ('kind' in spec && spec.kind === 'table') {
+    return (
+      <div style={{ width: '100vw', height: '100vh', display: 'flex', flexDirection: 'column' }}>
+        <DataTable {...spec} />
+      </div>
+    );
+  }
+
   return (
     <div style={{ width: '100vw', height: '100vh' }}>
-      {'kind' in spec && spec.kind === 'table'
-        ? <DataTable {...spec} height="100%" />
-        : 'kind' in spec && spec.kind === 'canvas'
-          ? <ChartCanvas spec={spec} />
-          : <ChartFromSpec spec={spec} />}
+      {'kind' in spec && spec.kind === 'canvas'
+        ? <ChartCanvas spec={spec} />
+        : <ChartFromSpec spec={spec} />}
     </div>
   );
 }

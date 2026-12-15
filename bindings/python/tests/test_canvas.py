@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from finterion_charts import ChartCanvas, ChartSpec, Indicator, decode_spec, encode_spec
+from finterion_charts import ChartCanvas, ChartSpec, Indicator, Theme, decode_spec, encode_spec
 
 
 def chart():
@@ -37,12 +37,25 @@ def test_canvas_contract(layout, selector):
     assert decode_spec(encode_spec(spec)) == spec
 
 
+@pytest.mark.parametrize("theme", [*Theme, "tradingview-light"])
+def test_canvas_theme_override_roundtrips_and_preserves_chart_themes(theme):
+    child = chart()
+    before = child.to_dict()
+    canvas = ChartCanvas("Strategies", {"First": child}, theme=theme)
+    spec = canvas.to_dict()
+    assert spec["theme"] == str(theme)
+    assert spec["charts"]["First"] == before
+    assert decode_spec(encode_spec(spec)) == spec
+    assert "theme" not in ChartCanvas("Inherited", {"First": child}).to_dict()
+
+
 @pytest.mark.parametrize("kwargs", [
     {"title": ""}, {"charts": {}}, {"charts": {"": chart()}},
     {"charts": {"x": 1}}, {"layout": "rows"}, {"columns": 0},
     {"columns": True}, {"chart_height": -1}, {"layout_toggle": 1},
     {"selector": {"type": "bad"}}, {"selector": {"type": "tabs", "extra": "bad"}},
     {"selected": ["missing"]}, {"selected": ["BTC", "BTC"]},
+    {"theme": "unknown"}, {"theme": True}, {"theme": {}},
 ])
 def test_invalid_canvas(kwargs):
     with pytest.raises((ValueError, TypeError)):

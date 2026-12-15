@@ -2,7 +2,7 @@
 
 ![Finterion logo beside an illustrative candlestick chart and trade table](docs/finterion-charts-header.svg)
 
-**Self contained interactive financial charts and searchable tables for HTML, React and Python.**
+**Self contained interactive financial charts and sortable tables for HTML, React and Python.**
 
 > [!IMPORTANT]
 > Finterion Charts is source-available under the [Finterion Community Licence v1.0](LICENSE). It permits commercial use subject to its terms, including keeping the **Powered by Finterion** badge visible and unmodified on every chart.
@@ -19,8 +19,9 @@
 - **Decision inspection.** See decision markers in context and compare prices and indicator values across timestamps.
 - **Chart controls.** Zoom a time/value region with Shift + drag, zoom the Y-axis independently, pin indicator outputs, collapse panels, enter fullscreen, or copy and download a PNG.
 - **Distribution panels.** Add donut and box plots alongside time-series views.
+- **Daily return distributions.** Compare sign-colored, percentage-frequency histograms with shared bins and axes, zero/mean/median references, and volatility metrics. Try **Return Distribution** (`#daily-distribution`) in the [playground](apps/playground), or open `/?demo=distribution`.
 - **Returns heatmaps.** Show monthly calendars, compounded annual returns, and multi-strategy comparisons with [heatmap panels](docs/heatmap_chart.md). Try **Returns Heatmaps** (`#returns-heatmap`) in the [playground](apps/playground), or open `/?demo=returns`.
-- **Tables, search and filtering.** Search across columns, filter by column, and switch between continuous scrolling and pagination. The 100,000-row demo renders only the rows near the viewport.
+- **Sortable tables.** Click a column heading to sort, with continuous scrolling or pagination. The 100,000-row demo renders only the rows near the viewport.
 - **Themes.** Charts and tables share Finterion light, dark, and phosphor-terminal [themes](docs/theme.md).
 - **HTML embedding, React, and Python.** Use React, embed charts with a [JSON spec](docs/spec.md), or render interactive views offline in Python notebooks with pandas, Polars, or plain Python rows.
 
@@ -159,9 +160,7 @@ strategy.display_in_jupyter(height=780)
 The inspector displays the outcomes and scores your strategy records; it does
 not calculate trade eligibility. See the [decision annotation spec](docs/spec.md#decision-annotations-and-inspector).
 
-### Searchable trade table
-
-![Trade fills table with search, a column filter, pagination, and Finterion branding](docs/examples/trade-table-preview.png)
+### Sortable trade table
 
 ```python
 from finterion_charts import TableSpec
@@ -208,8 +207,9 @@ export function TradeBlotter() {
 }
 ```
 
-Omit `pageSize` or `page_size` for continuous scrolling. Search and filters run
-over the full in-memory dataset in either mode. Tables use a compact layout in
+Omit `pageSize` or `page_size` for continuous scrolling. Click a column heading
+to sort the full in-memory dataset, and click again to reverse the order.
+Tables use a compact layout in
 narrow containers and scroll horizontally when columns still don't fit. See the
 [pandas and Polars recipes](bindings/python/README.md#interactive-tables) for DataFrame input.
 

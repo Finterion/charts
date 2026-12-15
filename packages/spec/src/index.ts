@@ -226,7 +226,11 @@ export interface HeatmapPanelSpec extends BasePanelSpec {
   kind: 'heatmap';
   rows: string[];
   cols: string[];
+  /** Minimum row-label gutter in logical pixels; grows to fit measured labels. */
+  rowLabelWidth?: number;
   values: (number | null)[][];
+  /** Optional suffixes aligned with values. */
+  cellLabelSuffixes?: (string | null)[][];
   /** Format directive for cell labels. Default: 'fixed1'. */
   format?: FormatDirective;
   range?: number;
@@ -265,6 +269,13 @@ export interface HistogramPanelSpec extends BasePanelSpec {
   values: number[];
   bins?: number;
   color?: string;
+  positiveColor?: string;
+  negativeColor?: string;
+  frequency?: 'count' | 'percent';
+  xRange?: [number, number];
+  yMax?: number;
+  showZero?: boolean;
+  showMedian?: boolean;
   showMean?: boolean;
   formatX?: FormatDirective;
   xLabel?: string;
@@ -356,6 +367,30 @@ export function validateSpec(spec: unknown): ValidationResult {
     if (!PANEL_KINDS.includes(p.kind)) push(`panels[${i}].kind "${String(p.kind)}" is invalid`);
     if (typeof p.weight !== 'number' || p.weight <= 0) push(`panels[${i}].weight must be a positive number`);
     if (p.collapsible !== undefined && typeof p.collapsible !== 'boolean') push(`panels[${i}].collapsible must be a boolean`);
+    if (p.kind === 'heatmap' && p.rowLabelWidth !== undefined
+        && (!Number.isFinite(p.rowLabelWidth) || p.rowLabelWidth < 0)) {
+      push(`panels[${i}].rowLabelWidth must be a finite non-negative number`);
+    }
+    if (p.kind === 'heatmap' && p.cellLabelSuffixes !== undefined
+        && (!Array.isArray(p.cellLabelSuffixes) || !Array.isArray(p.rows) || !Array.isArray(p.cols)
+          || p.cellLabelSuffixes.length !== p.rows.length
+          || p.cellLabelSuffixes.some((row) => !Array.isArray(row)
+            || row.length !== p.cols.length
+            || row.some((value) => value !== null && typeof value !== 'string')))) {
+      push(`panels[${i}].cellLabelSuffixes must match the heatmap dimensions and contain strings or null`);
+    }
+    if (p.kind === 'histogram') {
+      if (p.frequency !== undefined && p.frequency !== 'count' && p.frequency !== 'percent') {
+        push(`panels[${i}].frequency must be count or percent`);
+      }
+      if (p.yMax !== undefined && (typeof p.yMax !== 'number' || !Number.isFinite(p.yMax) || p.yMax <= 0)) {
+        push(`panels[${i}].yMax must be a positive finite number`);
+      }
+      if (p.xRange !== undefined && (!Array.isArray(p.xRange) || p.xRange.length !== 2
+          || !p.xRange.every(Number.isFinite) || p.xRange[0] >= p.xRange[1])) {
+        push(`panels[${i}].xRange must contain two increasing finite numbers`);
+      }
+    }
     if (p.kind === 'donut' || p.kind === 'boxplot') {
       errors.push(...validateDistributionData(p.kind, p).map(error => `panels[${i}].${error}`));
       if (p.format !== undefined && (
@@ -583,6 +618,8 @@ function compilePanel(p: PanelSpecSpec, columns: Record<string, (number | null)[
       const f = fmt(p.format);
       if (f) h.format = f;
       if (p.range !== undefined) h.range = p.range;
+      if (p.rowLabelWidth !== undefined) h.rowLabelWidth = p.rowLabelWidth;
+      if (p.cellLabelSuffixes !== undefined) h.cellLabelSuffixes = p.cellLabelSuffixes;
       if (p.colorScale) {
         const { neg, mid, pos } = p.colorScale;
         h.colorScale = makeDivergingScale(neg, mid, pos);
@@ -624,6 +661,13 @@ function compilePanel(p: PanelSpecSpec, columns: Record<string, (number | null)[
     }
     case 'histogram': {
       const h: HistogramData = { values: p.values };
+      if (p.positiveColor !== undefined) h.positiveColor = p.positiveColor;
+      if (p.negativeColor !== undefined) h.negativeColor = p.negativeColor;
+      if (p.frequency !== undefined) h.frequency = p.frequency;
+      if (p.xRange !== undefined) h.xRange = p.xRange;
+      if (p.yMax !== undefined) h.yMax = p.yMax;
+      if (p.showZero !== undefined) h.showZero = p.showZero;
+      if (p.showMedian !== undefined) h.showMedian = p.showMedian;
       if (p.bins !== undefined) h.bins = p.bins;
       if (p.color !== undefined) h.color = p.color;
       if (p.showMean !== undefined) h.showMean = p.showMean;

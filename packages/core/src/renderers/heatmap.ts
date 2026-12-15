@@ -12,6 +12,9 @@ export function renderHeatmap(
 ) {
   const rows = data.rows.length;
   const cols = data.cols.length;
+  if (data.rowLabelWidth !== undefined && (!Number.isFinite(data.rowLabelWidth) || data.rowLabelWidth < 0)) {
+    throw new RangeError('Heatmap rowLabelWidth must be a finite non-negative number');
+  }
   if (rows === 0 || cols === 0) return;
   ctx.save();
   ctx.font = FONT;
@@ -19,7 +22,7 @@ export function renderHeatmap(
   const labelInset = data.yLabel ? 24 : 6;
   let labelWidth = 0;
   for (const label of data.rows) labelWidth = Math.max(labelWidth, ctx.measureText(label).width);
-  const padL = Math.max(44, Math.min(width * 0.4, labelWidth + labelInset + 6));
+  const padL = Math.max(44, Math.min(width - 56, Math.max(data.rowLabelWidth ?? 0, labelWidth + labelInset + 6)));
   const padR = 8;
   const padT = 6;
   const padB = data.xLabel ? 26 : 18;
@@ -71,7 +74,12 @@ export function renderHeatmap(
       ctx.font = FONT;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(fmt(v), x + cellW / 2, y + cellH / 2);
+      const suffix = data.cellLabelSuffixes?.[r]?.[c];
+      if (suffix) {
+        ctx.fillText(fmt(v) + suffix, x + cellW / 2, y + cellH / 2, cellW);
+      } else {
+        ctx.fillText(fmt(v), x + cellW / 2, y + cellH / 2);
+      }
     }
   }
 

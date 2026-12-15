@@ -34,6 +34,7 @@ export { annotationColors, isChartValueAnnotation, isValueAnnotation } from './p
 export { createBuffer, appendBar, indexAtTime, alignByDuration } from './data/buffer';
 export type { DurationSeriesInput, AlignByDurationOptions, AlignByDurationResult } from './data/buffer';
 export { ema, rsi, drawdown } from './data/indicators';
+export { binHistogram } from './data/histogram';
 export { workerIndicators } from './data/workerClient';
 export { formatDurationLabel, resolveTimeFormatter } from './renderers/grid';
 export {

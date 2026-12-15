@@ -1,22 +1,27 @@
 export type TableCell = string | number | boolean | null;
 export type TableRow = readonly TableCell[];
+export type TableSort = { column: number; direction: 'ascending' | 'descending' };
 
-export function filterTableRowIndices(
+export function sortTableRowIndices(
   rows: readonly TableRow[],
-  search: string,
-  column: number,
-  filter: string,
-): number[] | undefined {
-  const query = search.trim().toLowerCase();
-  const value = filter.trim().toLowerCase();
-  if (!query && !value) return undefined;
-  const includes = (cell: TableCell | undefined, term: string) =>
-    cell != null && String(cell).toLowerCase().includes(term);
-  const indices: number[] = [];
-  rows.forEach((row, index) => {
-    if ((!value || includes(row[column], value)) && (!query || row.some((cell) => includes(cell, query)))) indices.push(index);
+  sort: TableSort,
+): number[] {
+  const { column, direction } = sort;
+  const indices = Array.from(rows.keys());
+  return indices.sort((left, right) => {
+    const a = rows[left]?.[column];
+    const b = rows[right]?.[column];
+    const missingA = a == null || a === 'Unavailable';
+    const missingB = b == null || b === 'Unavailable';
+    if (missingA || missingB) return Number(missingA) - Number(missingB);
+    const numberA = a === 'Infinity' ? Infinity : typeof a === 'number' ? a : undefined;
+    const numberB = b === 'Infinity' ? Infinity : typeof b === 'number' ? b : undefined;
+    if ((numberA === undefined) !== (numberB === undefined)) return numberA === undefined ? 1 : -1;
+    const order = numberA !== undefined && numberB !== undefined
+      ? Number(numberA > numberB) - Number(numberA < numberB)
+      : String(a).localeCompare(String(b));
+    return direction === 'ascending' ? order : -order;
   });
-  return indices;
 }
 
 export const ROW_HEIGHT = 36;

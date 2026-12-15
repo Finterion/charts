@@ -146,9 +146,13 @@ class TableSpec:
             result["annotations"] = self._annotations
         return result
 
-    def display_in_jupyter(self, *, width: int | str = "100%", height: int | str = 480) -> Any:
+    def display_in_jupyter(self, *, width: int | str = "100%", height: int | str | None = None) -> Any:
         from .display import display_inline
 
+        if height is None:
+            visible_rows = min(len(self._rows), self._page_size or len(self._rows))
+            # Allow for the title, header, footer, and horizontal scrollbar.
+            height = min(480, 140 + 36 * max(1, visible_rows))
         return display_inline(self, width=width, height=height)
 
     def _repr_html_(self) -> str:

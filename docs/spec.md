@@ -258,6 +258,13 @@ chart state survives layout/selection changes. State is independent, not
 synchronized across charts. Replacing the canvas chart IDs, initial selection,
 or initial layout resets the canvas selection state.
 
+Canvas backgrounds, text, borders, and controls inherit the **first chart's**
+`display.theme`, falling back to the standard TradingView dark theme when it is
+absent. Selection and layout changes do not change the canvas theme. Set the
+optional top-level `theme` field (for example `theme: 'terminal-light'`) to
+override the canvas chrome. Each nested chart keeps its own theme; mixed-theme
+canvases are supported. Theme variables are scoped per canvas.
+
 The inspector starts with the UTC timestamp and timestamp-local card selectors.
 It then shows `card.status` and optional nullable `card.reason`, followed by the
 recorded total, maximum, segmented group bars, and achieved/available group points.
