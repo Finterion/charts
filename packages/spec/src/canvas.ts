@@ -1,10 +1,13 @@
 import { validateSpec, type ChartSpec } from './index';
+import { themes, type ThemeName } from '@finterion/charts-core';
 
 export interface ChartCanvasSpec {
   version: 1;
   kind: 'canvas';
   title: string;
   charts: Record<string, ChartSpec>;
+  /** Canvas chrome theme; defaults to the first chart's theme. Does not recolor charts. */
+  theme?: ThemeName;
   layout?: 'single' | 'grid';
   columns?: number;
   chartHeight?: number;
@@ -21,10 +24,12 @@ export function validateCanvasSpec(value: unknown): { ok: boolean; errors: strin
   const object = (v: unknown): v is Record<string, unknown> =>
     !!v && typeof v === 'object' && !Array.isArray(v);
   if (!object(value)) return { ok: false, errors: ['Canvas must be an object'] };
-  const allowed = ['version', 'kind', 'title', 'charts', 'layout', 'columns', 'chartHeight', 'selector', 'selected', 'layoutToggle'];
+  const allowed = ['version', 'kind', 'title', 'charts', 'theme', 'layout', 'columns', 'chartHeight', 'selector', 'selected', 'layoutToggle'];
   for (const key of Object.keys(value)) if (!allowed.includes(key)) errors.push(`Unknown canvas field: ${key}`);
   if (value.version !== 1 || value.kind !== 'canvas') errors.push('Canvas requires version 1 and kind "canvas"');
   if (typeof value.title !== 'string' || !value.title.trim()) errors.push('Canvas title must not be empty');
+  if (value.theme !== undefined && (typeof value.theme !== 'string' || !Object.prototype.hasOwnProperty.call(themes, value.theme)))
+    errors.push('Invalid canvas theme');
   if (value.layout !== undefined && !['single', 'grid'].includes(String(value.layout))) errors.push('Invalid canvas layout');
   for (const key of ['columns', 'chartHeight']) {
     const v = value[key];

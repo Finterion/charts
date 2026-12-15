@@ -172,8 +172,12 @@ export interface BoxplotData {
 export interface HeatmapData {
   rows: string[];
   cols: string[];
+  /** Minimum row-label gutter in logical pixels; grows to fit measured labels. */
+  rowLabelWidth?: number;
   /** [rowIndex][colIndex]; missing entries (`null`) render blank. */
   values: (number | null)[][];
+  /** Optional suffixes aligned with values; null leaves a label unchanged. */
+  cellLabelSuffixes?: (string | null)[][];
   /** Per-cell label formatter. Default: `(v) => v.toFixed(1)`. */
   format?: (v: number) => string;
   /** Symmetric color range. Default: `max(|v|)` of the data. */
@@ -235,6 +239,17 @@ export interface HistogramData {
   bins?: number;
   /** Bar fill color. Default: theme.accent. */
   color?: string;
+  /** Optional sign colors, determined by each bin's midpoint. */
+  positiveColor?: string;
+  negativeColor?: string;
+  /** Display counts or percentage of finite observations. Default: 'count'. */
+  frequency?: 'count' | 'percent';
+  /** Shared x domain; expanded when necessary to retain observed outliers. */
+  xRange?: [number, number];
+  /** Minimum upper limit of the frequency axis, in count or percent units. */
+  yMax?: number;
+  showZero?: boolean;
+  showMedian?: boolean;
   /** Draw a dashed mean line. Default: false. */
   showMean?: boolean;
   /** x-tick label formatter. */

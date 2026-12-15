@@ -53,3 +53,14 @@ def test_annotation_is_independent_of_missing_cell_value():
     assert spec["annotations"] == [note]
     with pytest.raises(ValueError, match="source cell"):
         TableSpec(["Sharpe"], [(None,)], annotations=[dict(note, row=1)])
+
+
+def test_notebook_height_fits_short_tables_and_respects_overrides():
+    pytest.importorskip("IPython")
+    short = TableSpec(["qty"], [(1,), (2,), (3,), (4,)])
+    assert "height:284px;" in short._repr_html_()
+    long = TableSpec(["qty"], [(n,) for n in range(100)])
+    assert "height:480px;" in long._repr_html_()
+    paged = TableSpec(["qty"], [(n,) for n in range(100)], page_size=4)
+    assert "height:284px;" in paged._repr_html_()
+    assert "height:420px;" in short.display_in_jupyter(height=420)._repr_html_()

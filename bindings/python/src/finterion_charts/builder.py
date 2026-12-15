@@ -580,9 +580,21 @@ class Heatmap(_BasePanel):
     color_scale: tuple[str, str, str] | None = None  # (neg, mid, pos)
     x_label: str | None = None
     y_label: str | None = None
+    row_label_width: float | None = None
+    cell_label_suffixes: Sequence[Sequence[str | None]] | None = None
 
     def to_dict(self) -> dict[str, Any]:
+        if self.row_label_width is not None and (
+            not isinstance(self.row_label_width, (int, float))
+            or isinstance(self.row_label_width, bool)
+            or not isfinite(self.row_label_width) or self.row_label_width < 0
+        ):
+            raise ValueError("row_label_width must be a finite non-negative number")
         d = self._base("heatmap")
+        if self.row_label_width is not None:
+            d["rowLabelWidth"] = self.row_label_width
+        if self.cell_label_suffixes is not None:
+            d["cellLabelSuffixes"] = [list(row) for row in self.cell_label_suffixes]
         d["rows"] = list(self.rows)
         d["cols"] = list(self.cols)
         d["values"] = [

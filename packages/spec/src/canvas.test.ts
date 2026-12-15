@@ -25,11 +25,12 @@ describe('Chart canvas contract', () => {
     { layout: 'invalid' }, { selector: { type: 'unknown' } }, { selected: ['missing'] },
     { selected: ['BTC', 'BTC'] }, { layoutToggle: 'yes' }, { extra: true },
     { charts: { bad: { version: 2, panels: [] } } },
+    { theme: 'unknown' }, { theme: null }, { theme: {} }, { theme: 'toString' },
   ])('rejects malformed canvases %o', change => {
     expect(validateCanvasSpec({ ...canvas(), ...change }).ok).toBe(false);
   });
   it('roundtrips through the URL codec', () => {
-    const spec = canvas();
+    const spec = { ...canvas(), theme: 'terminal-light' as const };
     expect(decodeSpec(encodeSpec(spec))).toEqual(spec);
   });
 });

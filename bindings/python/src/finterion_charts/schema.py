@@ -411,6 +411,14 @@ CHART_SPEC_SCHEMA: dict[str, Any] = {
                             "required": ["kind", "rows", "cols", "values"],
                             "properties": {
                                 "kind": {"const": "heatmap"},
+                                "rowLabelWidth": {"type": "number", "minimum": 0},
+                                "cellLabelSuffixes": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "array",
+                                        "items": {"type": ["string", "null"]},
+                                    },
+                                },
                                 "rows": {"type": "array", "items": {"type": "string"}},
                                 "cols": {"type": "array", "items": {"type": "string"}},
                                 "values": {

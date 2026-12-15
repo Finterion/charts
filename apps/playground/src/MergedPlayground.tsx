@@ -10,6 +10,7 @@ import { LineChartDemo } from './LineChartDemo';
 import { DrawingToolsDemo } from './DrawingToolsDemo';
 import { MonthlyChartDemo } from './MonthlyChartDemo';
 import { ReturnsHeatmapDemo } from './ReturnsHeatmapDemo';
+import { DailyReturnsDemo } from './DailyReturnsDemo';
 import { BarChartsDemo } from './BarChartsDemo';
 import { TrainTestDemo } from './TrainTestDemo';
 import { SuperTrendDemo } from './SuperTrendDemo';
@@ -65,6 +66,12 @@ const SECTIONS: Section[] = [
     Component: ReturnsHeatmapDemo,
   },
   {
+    id: 'daily-distribution',
+    label: 'Return Distribution',
+    description: 'Daily return histograms with shared bins, sign colors and strategy comparisons',
+    Component: DailyReturnsDemo,
+  },
+  {
     id: 'bar-charts',
     label: 'Bar Charts',
     description: 'hbar (horizontal) + vbar (vertical) categorical bars',
@@ -109,7 +116,7 @@ const SECTIONS: Section[] = [
   {
     id: 'data-table',
     label: 'Data Table',
-    description: '100,000 fills with live search, column filtering, and optional pagination',
+    description: '100,000 fills with sortable columns and optional pagination',
     Component: TableDemo,
   },
   {

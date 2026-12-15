@@ -1,9 +1,9 @@
 import { DEFAULT_FINTERION_LOGO_SVG, annotationColors, isValueAnnotation, resolveTheme, type ThemeName, type ThemeTokens, type ValueAnnotation } from '@finterion/charts-core';
-import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { filterTableRowIndices, HEADER_HEIGHT, ROW_HEIGHT, tableRowWindow, type TableRow } from './tableRows';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { HEADER_HEIGHT, ROW_HEIGHT, sortTableRowIndices, tableRowWindow, type TableRow, type TableSort } from './tableRows';
 
 export interface TableValueAnnotation extends ValueAnnotation {
-  /** Zero-based row in the original input, not the filtered or paginated view. */
+  /** Zero-based row in the original input, not the sorted or paginated view. */
   row: number;
   /** Zero-based column in the input. */
   column: number;
@@ -19,6 +19,7 @@ export interface DataTableProps {
   annotations?: readonly TableValueAnnotation[];
   /** Omit for continuous virtual scrolling. */
   pageSize?: number;
+  /** Omit to fit the visible rows, up to 480px. */
   height?: number | string;
 }
 
@@ -36,10 +37,8 @@ const tableStyles = `
 .ftr-table-bar strong { margin-inline-end:auto; font-size:14px; letter-spacing:.02em; }
 .ftr-table-bar strong::before { content:''; display:inline-block; width:7px; height:7px; border-radius:50%;
   margin-inline-end:8px; background:var(--ft-accent); box-shadow:0 0 10px var(--ft-glow); vertical-align:2px; }
-.ftr-table :is(input, select, button) { font:inherit; min-width:0; max-width:100%; min-height:32px; border-radius:6px;
+.ftr-table button { font:inherit; min-width:0; max-width:100%; min-height:32px; border-radius:6px;
   border:1px solid var(--ft-border); background:var(--ft-bg); color:var(--ft-text); padding:4px 8px; }
-.ftr-table input { width:155px; }
-.ftr-table select { max-width:min(175px, 100%); }
 .ftr-table :focus-visible { outline:2px solid var(--ft-accent); outline-offset:-2px; }
 .ftr-table-scroll { flex:1; min-height:0; overflow:auto; container-type:inline-size; }
 .ftr-table table { width:100%; min-width:calc(var(--ft-columns) * 132px); table-layout:fixed;
@@ -47,10 +46,16 @@ const tableStyles = `
 .ftr-table thead { position:sticky; top:0; z-index:1; }
 .ftr-table :is(th,td) { text-align:start; padding:0; }
 .ftr-table th { background:var(--ft-bg); box-shadow:inset 0 -1px var(--ft-border); }
-.ftr-table th > div { height:${HEADER_HEIGHT}px; font-weight:650; }
+.ftr-table th > .ftr-table-sort { display:flex; align-items:center; gap:4px; width:100%;
+  height:${HEADER_HEIGHT}px; min-height:0; border:0; border-radius:0; background:transparent;
+  padding:0 12px; text-align:start; font-weight:650; }
+.ftr-table-sort > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ftr-table-sort-icon { flex:none; opacity:.5; }
+.ftr-table th[aria-sort] .ftr-table-sort-icon { color:var(--ft-accent); opacity:1; }
+.ftr-table th[aria-sort="ascending"] .ftr-table-sort-icon { transform:rotate(180deg); }
+.ftr-table-sort:hover { box-shadow:inset 0 -2px var(--ft-accent); }
 .ftr-table td > div { height:${ROW_HEIGHT}px; border-bottom:1px solid var(--ft-grid); }
-.ftr-table :is(th,td) > div { padding:0 12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.ftr-table th > div { line-height:${HEADER_HEIGHT}px; }
+.ftr-table td > div { padding:0 12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .ftr-table td > div { line-height:${ROW_HEIGHT - 1}px; }
 .ftr-table .ftr-table-stripe { background:var(--ft-surface); }
 .ftr-table tbody tr:not([aria-hidden]):hover { background:var(--ft-grid); }
@@ -62,8 +67,8 @@ const tableStyles = `
   vertical-align:middle; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font:11px system-ui,sans-serif; }
 @container (max-width: 560px) {
   .ftr-table table { min-width:calc(var(--ft-columns) * 84px); font-size:12px; }
-  .ftr-table :is(th,td) > div { padding-inline:6px; }
-  .ftr-table th > div, .ftr-table td > div:not(.ftr-table-noted-cell,.ftr-table-number) {
+  .ftr-table td > div, .ftr-table th > .ftr-table-sort { padding-inline:6px; }
+  .ftr-table td > div:not(.ftr-table-noted-cell,.ftr-table-number) {
     display:grid; align-content:safe center; line-height:14px; white-space:normal; overflow-wrap:anywhere;
   }
   .ftr-table .ftr-table-note { width:22px; max-width:none; padding:0; }
@@ -91,29 +96,29 @@ function TableBranding() {
   );
 }
 
-export function DataTable({ columns, rows, title = 'Data table', theme, branding = true, annotations, pageSize, height = 480 }: DataTableProps) {
+export function DataTable({ columns, rows, title = 'Data table', theme, branding = true, annotations, pageSize, height }: DataTableProps) {
   if (!columns.length) throw new RangeError('DataTable requires at least one column');
   if (pageSize !== undefined && (!Number.isSafeInteger(pageSize) || pageSize < 1)) {
     throw new RangeError('DataTable pageSize must be a positive safe integer');
   }
   const tokens = resolveTheme(theme);
   const style = {
-    height,
+    height, maxHeight: height === undefined ? 480 : undefined,
     '--ft-bg': tokens.bg, '--ft-surface': tokens.surface, '--ft-text': tokens.text,
     '--ft-border': tokens.border, '--ft-grid': tokens.grid,
     '--ft-accent': tokens.accent, '--ft-glow': tokens.accentGlow,
   } as CSSProperties;
 
-  const [query, setQuery] = useState({ search: '', column: 0, filter: '' });
-  const deferredQuery = useDeferredValue(query);
   const [page, setPage] = useState(0);
+  const [sort, setSort] = useState<TableSort>();
+  const activeSort = sort && sort.column < columns.length ? sort : undefined;
   const [detail, setDetail] = useState<TableValueAnnotation>();
   const detailId = useId();
   const [view, setView] = useState({ offset: 0, height: 0 });
   const viewport = useRef<HTMLDivElement>(null);
-  const matches = useMemo(
-    () => filterTableRowIndices(rows, deferredQuery.search, Math.min(deferredQuery.column, columns.length - 1), deferredQuery.filter),
-    [rows, deferredQuery, columns.length],
+  const ordered = useMemo(
+    () => activeSort ? sortTableRowIndices(rows, activeSort) : undefined,
+    [rows, activeSort],
   );
   const notes = useMemo(() => {
     const index = new Map<string, TableValueAnnotation>();
@@ -128,11 +133,10 @@ export function DataTable({ columns, rows, title = 'Data table', theme, branding
     }
     return index;
   }, [annotations, rows.length, columns.length]);
-  const matchCount = matches?.length ?? rows.length;
-  const pages = pageSize ? Math.max(1, Math.ceil(matchCount / pageSize)) : 1;
+  const pages = pageSize ? Math.max(1, Math.ceil(rows.length / pageSize)) : 1;
   const currentPage = Math.min(page, pages - 1);
   const start = pageSize ? currentPage * pageSize : 0;
-  const count = pageSize ? Math.min(pageSize, matchCount - start) : matchCount;
+  const count = pageSize ? Math.min(pageSize, rows.length - start) : rows.length;
   const { first, last } = tableRowWindow(count, Math.min(view.offset, count * ROW_HEIGHT), view.height);
 
   useEffect(() => {
@@ -151,11 +155,15 @@ export function DataTable({ columns, rows, title = 'Data table', theme, branding
     node.scrollTop = 0;
     setView({ offset: 0, height: node.clientHeight });
     setDetail(undefined);
-  }, [deferredQuery, start, pageSize, notes]);
+  }, [activeSort, start, pageSize, notes]);
 
-  const updateQuery = (patch: Partial<typeof query>) => {
+  const sortBy = (column: number) => {
     setPage(0);
-    setQuery((previous) => ({ ...previous, ...patch }));
+    setSort((previous) => ({
+      column,
+      direction: previous?.column === column && previous.direction === 'ascending'
+        ? 'descending' : 'ascending',
+    }));
   };
   const spacer = (size: number) => size > 0 && (
     <tr aria-hidden="true"><td colSpan={columns.length} style={{ height: size * ROW_HEIGHT }} /></tr>
@@ -166,30 +174,35 @@ export function DataTable({ columns, rows, title = 'Data table', theme, branding
       <style>{tableStyles}</style>
       <div className="ftr-table-bar">
         <strong>{title}</strong>
-        <input type="search" aria-label="Search all columns" placeholder="Search all columns" value={query.search}
-          onChange={(event) => updateQuery({ search: event.target.value })} />
-        <select aria-label="Filter column" value={Math.min(query.column, columns.length - 1)}
-          onChange={(event) => updateQuery({ column: Number(event.target.value) })}>
-          {columns.map((label, index) => <option key={index} value={index}>{label}</option>)}
-        </select>
-        <input type="search" aria-label="Filter selected column" placeholder="Filter selected column" value={query.filter}
-          onChange={(event) => updateQuery({ filter: event.target.value })} />
       </div>
       <div className="ftr-table-scroll" ref={viewport} tabIndex={0} role="region" aria-label="Table rows"
         onScroll={(event) => {
           const node = event.currentTarget;
           setView({ offset: node.scrollTop, height: node.clientHeight });
         }}>
-        <table aria-label={title} aria-rowcount={count + 1} aria-busy={query !== deferredQuery}
+        <table aria-label={title} aria-rowcount={count + 1}
           style={{ '--ft-columns': columns.length } as CSSProperties}>
           <thead><tr aria-rowindex={1}>
-            {columns.map((label, index) => <th scope="col" key={index}><div title={label}>{label}</div></th>)}
+            {columns.map((label, index) => {
+              const direction = activeSort?.column === index ? activeSort.direction : undefined;
+              return (
+                <th scope="col" key={index} aria-sort={direction}>
+                  <button type="button" className="ftr-table-sort" title={label} onClick={() => sortBy(index)}>
+                    <span>{label}</span>
+                    <svg className="ftr-table-sort-icon" aria-hidden="true" focusable="false"
+                      width="10" height="10" viewBox="0 0 12 12" fill="currentColor">
+                      <path d="M1 3h10L6 9z" />
+                    </svg>
+                  </button>
+                </th>
+              );
+            })}
           </tr></thead>
           <tbody>
             {spacer(first)}
             {Array.from({ length: last - first }, (_, index) => {
               const rowIndex = first + index;
-              const sourceIndex = matches?.[start + rowIndex] ?? start + rowIndex;
+              const sourceIndex = ordered?.[start + rowIndex] ?? start + rowIndex;
               const row = rows[sourceIndex]!;
               return (
                 <tr key={sourceIndex} aria-rowindex={rowIndex + 2}
@@ -217,13 +230,13 @@ export function DataTable({ columns, rows, title = 'Data table', theme, branding
             {spacer(count - last)}
           </tbody>
         </table>
-        {!count && <p style={{ padding: '0 12px' }}>{rows.length ? 'No matching rows.' : 'No rows to display.'}</p>}
+        {!count && <p style={{ padding: '0 12px' }}>No rows to display.</p>}
       </div>
       <p className="ftr-table-note-detail" id={detailId} hidden={!detail} role="status">
         {detail && <><strong>{detail.label}:</strong> {detail.message}</>}
       </p>
       <footer>
-        <span role="status">{matchCount.toLocaleString()} of {rows.length.toLocaleString()} rows</span>
+        <span role="status">{rows.length.toLocaleString()} rows</span>
         {pageSize !== undefined && (
           <nav aria-label="Table pagination">
             <button type="button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button>

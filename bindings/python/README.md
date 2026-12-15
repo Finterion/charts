@@ -1,6 +1,6 @@
 # finterion-charts (Python)
 
-**Interactive financial charts and searchable tables in your Python notebooks.**
+**Interactive financial charts and sortable tables in your Python notebooks.**
 
 Turn prices, signals, and trade fills into browsable research with
 [Finterion Charts](https://github.com/Finterion/charts). It uses the same
@@ -11,8 +11,8 @@ renderer works offline, with no server to run.
 
 ## Interactive tables
 
-Install the `jupyter` extra for offline notebook display. Search across all
-columns, filter a selected column, and choose paged or continuous scrolling.
+Install the `jupyter` extra for offline notebook display. Sort by column
+heading and choose paged or continuous scrolling.
 
 ```python
 import pandas as pd
@@ -43,6 +43,10 @@ from finterion_charts import TableSpec
 fills = pl.DataFrame({"Symbol": ["BTC/USD", "ETH/USD"], "PnL": [420.25, -31.50]})
 TableSpec(fills.columns, fills.iter_rows(), title="Daily PnL", theme="finterion-dark")
 ```
+
+Click a column heading to sort, then click it again to reverse the order.
+Sorting applies before pagination. Short tables use a
+compact height by default.
 
 Display the table as the final expression of a notebook cell, or call
 `table.display_in_jupyter(height=600)`. `TableSpec(columns, rows)` also accepts
@@ -146,6 +150,30 @@ require one values entry and, when provided, one color per category.
 
 Rebuild the offline embed bundle before distributing these new panel types.
 
+### Heatmap row labels
+
+Heatmaps automatically measure row names and reserve space for them. To reserve
+a larger minimum gutter (for example to align multiple charts), use:
+
+```python
+from finterion_charts import ChartSpec, Heatmap
+
+spec = ChartSpec(theme="tradingview-dark").add_panel(Heatmap(
+    id="returns", weight=1,
+    rows=["Moving average crossover", "Trend following TP12-SL6"],
+    cols=["Jan", "Feb"],
+    values=[[0.02, -0.01], [0.01, 0.03]],
+    format="pct1",
+    row_label_width=220,
+))
+spec.save("returns.html")
+```
+
+`row_label_width` is measured in logical pixels, grows for longer labels, and is
+limited to leave space for cells. Omit it for automatic sizing. Widen very narrow
+charts if names still need compression. After rebuilding the offline embed,
+regenerate saved HTML and notebook outputs to use the updated renderer.
+
 ### Markers on indicator curves
 
 Target a price or indicator panel with `panel_id`. For indicator panels,
@@ -232,6 +260,13 @@ toggle buttons; checkboxes become radio buttons in single mode. Charts stay
 mounted when hidden, preserving their independent zoom, collapsed panels,
 line visibility and pinned decisions. The canvas uses one offline iframe;
 URL display mode works with an updated hosted embed app as well.
+
+The canvas background, headings, borders, and controls inherit the first chart's
+theme by default (or TradingView dark if that chart has none). To override only
+the canvas chrome, pass `theme="terminal-light"` to `ChartCanvas(...)`. Each chart
+keeps its own theme, even in a mixed-theme canvas. Switching charts or layouts
+does not change the canvas theme. Regenerate saved HTML and notebook outputs
+after updating the offline renderer.
 
 Hold Ctrl (or Cmd) while scrolling over the chart, its legends, or axes to zoom
 the time scale at the pointer. Ordinary scrolling still scrolls tall charts.
