@@ -1,5 +1,19 @@
 # @finterion/charts-react
 
+## 1.8.0
+
+### Minor Changes
+
+- [#8](https://github.com/Finterion/charts/pull/8) [`94a9166`](https://github.com/Finterion/charts/commit/94a9166ade621e9fbb8c72e2bd7dcbb02b5b0c44) Thanks [@MDUYN](https://github.com/MDUYN)! - Replace table search and filter controls with sortable column headings. Fit short tables to their visible rows while preserving scrolling and pagination, and refresh the standalone offline renderer with the latest chart and canvas features.
+
+- [#8](https://github.com/Finterion/charts/pull/8) [`94a9166`](https://github.com/Finterion/charts/commit/94a9166ade621e9fbb8c72e2bd7dcbb02b5b0c44) Thanks [@MDUYN](https://github.com/MDUYN)! - Inherit canvas chrome colors from the first chart's theme instead of hardcoding dark styles. Add an optional canvas theme override while preserving each nested chart's theme.
+
+### Patch Changes
+
+- Updated dependencies [[`94a9166`](https://github.com/Finterion/charts/commit/94a9166ade621e9fbb8c72e2bd7dcbb02b5b0c44), [`94a9166`](https://github.com/Finterion/charts/commit/94a9166ade621e9fbb8c72e2bd7dcbb02b5b0c44), [`94a9166`](https://github.com/Finterion/charts/commit/94a9166ade621e9fbb8c72e2bd7dcbb02b5b0c44)]:
+  - @finterion/charts-core@1.8.0
+  - @finterion/charts-spec@1.8.0
+
 ## 1.7.0
 
 ### Patch Changes

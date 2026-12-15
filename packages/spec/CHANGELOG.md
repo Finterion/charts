@@ -1,5 +1,20 @@
 # @finterion/charts-spec
 
+## 1.8.0
+
+### Minor Changes
+
+- [#8](https://github.com/Finterion/charts/pull/8) [`94a9166`](https://github.com/Finterion/charts/commit/94a9166ade621e9fbb8c72e2bd7dcbb02b5b0c44) Thanks [@MDUYN](https://github.com/MDUYN)! - Add percentage-frequency histograms with sign colors, shared axes, zero and median references, and a reusable binHistogram helper. Showcase daily return distributions with stacked and responsive grid strategy comparisons in the playground.
+
+- [#8](https://github.com/Finterion/charts/pull/8) [`94a9166`](https://github.com/Finterion/charts/commit/94a9166ade621e9fbb8c72e2bd7dcbb02b5b0c44) Thanks [@MDUYN](https://github.com/MDUYN)! - Size heatmap row-label gutters from the full measured names, including on narrow charts. Add rowLabelWidth to reserve a minimum gutter for aligned charts, and cellLabelSuffixes to annotate individual cells without changing their numeric values.
+
+- [#8](https://github.com/Finterion/charts/pull/8) [`94a9166`](https://github.com/Finterion/charts/commit/94a9166ade621e9fbb8c72e2bd7dcbb02b5b0c44) Thanks [@MDUYN](https://github.com/MDUYN)! - Inherit canvas chrome colors from the first chart's theme instead of hardcoding dark styles. Add an optional canvas theme override while preserving each nested chart's theme.
+
+### Patch Changes
+
+- Updated dependencies [[`94a9166`](https://github.com/Finterion/charts/commit/94a9166ade621e9fbb8c72e2bd7dcbb02b5b0c44), [`94a9166`](https://github.com/Finterion/charts/commit/94a9166ade621e9fbb8c72e2bd7dcbb02b5b0c44)]:
+  - @finterion/charts-core@1.8.0
+
 ## 1.7.0
 
 ### Patch Changes
